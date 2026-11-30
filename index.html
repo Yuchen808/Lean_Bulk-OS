@@ -1411,6 +1411,17 @@ if(!S.seed1129t){if(!S.sessions.some(x=>x.date==='2026-11-29')){
     d1g:st([[12,12],[16,10],[16,8]])}});
   S.sessions.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);day('2026-11-29').train=true}
   S.seed1129t=1;save()}
+// 11/30 午 + 晚 + 水 2L（只跑一次）
+if(!S.seed1130l){const D=day('2026-11-30');
+  setItems(D,'lunch',[['rice',330],['pm5_ck',140],['veg',100],['oil',15],
+    ['cx',230,{n:'干炒牛河（1/3 份）',p:6,c:20,f:7,k:165,fib:1,est:1}],
+    ['cx',120,{n:'豆腐（4 块）',p:8,c:1.9,f:4.8,k:76,ca:350,fe:1.5,est:1}],
+    ['cx',110,{n:'叉烧肠粉（1 条）',p:5,c:21,f:3.5,k:135,est:1}],
+    ['cx',30,{n:'虾饺（1 个）',p:6.7,c:20,f:5,k:150,est:1}]]);
+  D.done.lunch=true;D.water=Math.max(D.water||0,2000);S.seed1130l=1;save()}
+if(!S.seed1130d){const D=day('2026-11-30');
+  setItems(D,'dinner',[['ct_ck',220],['rice',330],['v_broc',220],['pt_ck',40],['oil',5]]);
+  D.done.dinner=true;S.seed1130d=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
