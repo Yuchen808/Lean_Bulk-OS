@@ -1430,6 +1430,20 @@ if(!S.seed1201l){const D=day('2026-12-01');
     ['cx',223,{n:'Brie 培根辣椒酱三明治',p:12.6,c:26,f:11.5,k:264,fib:2.7}],
     ['cx',330,{n:'Goodness 蛋白奶昔',p:10.6,c:5,f:.3,k:66,ca:290,pot:240,b12:.17}]]);
   D.done.lunch=true;S.seed1201l=1;save()}
+// 12/01 D2 训练（Whole Body_1B，20:28 起 1h11m，10661 kg，11 PR，Strong 截图；热身组不算；背向弯举 4 组按前 2 左后 2 右），只跑一次
+if(!S.seed1201t){if(!S.sessions.some(x=>x.date==='2026-12-01')){
+  const st=a=>{const r1=v=>Math.round(v*10)/10;return{w:r1(a.reduce((x,y)=>x+y[0],0)/a.length),r:r1(a.reduce((x,y)=>x+y[1],0)/a.length),n:a.length,all:a}};
+  const L=st([[9.6,9],[9.6,5]]),R=st([[6.8,10],[6.8,8]]);
+  S.sessions.push({date:'2026-12-01',day:'D2',src:'seed',name:'Whole Body_1B',sets:{
+    d2a:st([[41.3,10],[51.3,10],[51.3,7]]),
+    d2b_scr:st([[34,14],[34,10],[34,10]]),
+    d2f:st([[9,5],[4.6,16],[4.6,18],[4.6,20]]),
+    d2c_bb:st([[51.3,10],[71.3,10],[71.3,8]]),
+    d2e_lp:st([[131,14],[131,12],[131,17]]),
+    d2g:st([[12,9],[12,11]]),
+    d2h:{w:L.w,r:L.r,wR:R.w,rR:R.r}}});
+  S.sessions.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);day('2026-12-01').train=true}
+  S.seed1201t=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
