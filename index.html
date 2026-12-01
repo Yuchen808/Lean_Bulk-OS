@@ -1422,6 +1422,14 @@ if(!S.seed1130l){const D=day('2026-11-30');
 if(!S.seed1130d){const D=day('2026-11-30');
   setItems(D,'dinner',[['ct_ck',220],['rice',330],['v_broc',220],['pt_ck',40],['oil',5]]);
   D.done.dinner=true;S.seed1130d=1;save()}
+// 12/01 午饭：Sainsbury's 鸡翅 6 只 + 薯片 + Brie 培根三明治 + Goodness 蛋白奶昔（按包装标签，只跑一次）
+if(!S.seed1201l){const D=day('2026-12-01');
+  setItems(D,'lunch',[
+    ['cx',138,{n:'烤鸡翅 6 只（可食部分）',p:22,c:2,f:13,k:209,est:1}],
+    ['cx',50,{n:'辣椒粉味薯片',p:6.2,c:54,f:29,k:508,fib:4.7}],
+    ['cx',223,{n:'Brie 培根辣椒酱三明治',p:12.6,c:26,f:11.5,k:264,fib:2.7}],
+    ['cx',330,{n:'Goodness 蛋白奶昔',p:10.6,c:5,f:.3,k:66,ca:290,pot:240,b12:.17}]]);
+  D.done.lunch=true;S.seed1201l=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
