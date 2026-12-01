@@ -1444,6 +1444,11 @@ if(!S.seed1201t){if(!S.sessions.some(x=>x.date==='2026-12-01')){
     d2h:{w:L.w,r:L.r,wR:R.w,rR:R.r}}});
   S.sessions.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);day('2026-12-01').train=true}
   S.seed1201t=1;save()}
+// 12/01 晚：叉烧肠粉 2 条（按约 200g 含酱估）、玉子豆腐金针菇肉末半盘（按约 200g 估）、熟米饭 250g（只覆盖晚餐并打勾，只跑一次）
+if(!S.seed1201d){const D=day('2026-12-01');
+  setItems(D,'dinner',[['cx',200,{n:'叉烧肠粉 2 条（估）',p:5.5,c:23,f:4,k:150,fib:.5,est:1}],
+    ['cx',200,{n:'玉子豆腐金针菇肉末 半盘（估）',p:7.5,c:5,f:10,k:140,fib:1,est:1}],['rice',250]]);
+  D.done.dinner=true;S.seed1201d=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
