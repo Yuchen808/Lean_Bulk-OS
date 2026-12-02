@@ -1485,6 +1485,10 @@ if(!S.restore1202c){const cp=x=>JSON.parse(JSON.stringify(x));
     for(const m in c.done||{})if(c.done[m]&&!L.done[m]){if(c.meals&&c.meals[m])L.meals[m]=cp(c.meals[m]);if(m==='bfast'&&c.bf)L.bf=cp(c.bf);if(m==='pre'&&c.pre)L.pre=cp(c.pre);L.done[m]=true}
     if(!L.extras.length&&(c.extras||[]).length)L.extras=cp(c.extras)}
   S.restore1202c=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// 12/02 晚：熟鸡胸 170g、肉末豆腐金针菇剩菜 75g（估）、熟米饭 300g、西兰花 200g、油 5g（只覆盖晚餐并打勾，只跑一次）
+if(!S.seed1202d){const D=day('2026-12-02');
+  setItems(D,'dinner',[['cb_ck',170],['cx',75,{n:'肉末豆腐金针菇（剩菜，估）',p:10,c:4,f:7,k:115,fib:1,est:1}],['rice',300],['v_broc',200],['oil',5]]);
+  D.done.dinner=true;S.seed1202d=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
