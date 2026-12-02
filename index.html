@@ -1476,6 +1476,15 @@ if(!S.seed1201d){const D=day('2026-12-01');
   setItems(D,'dinner',[['cx',200,{n:'叉烧肠粉 2 条（估）',p:5.5,c:23,f:4,k:150,fib:.5,est:1}],
     ['cx',200,{n:'玉子豆腐金针菇肉末 半盘（估）',p:7.5,c:5,f:10,k:140,fib:1,est:1}],['rice',250]]);
   D.done.dinner=true;S.seed1201d=1;save()}
+// 12/02 再补：逐字段合并云端 11/30 备份。体重、喝水、肌酸、维生素 D、体脂估算本机没有就用云端；云端打了勾的餐本机没打勾就换成云端那顿；加餐本机为空就用云端；喝水取大的。只补不删，只跑一次
+if(!S.restore1202c){const cp=x=>JSON.parse(JSON.stringify(x));
+  for(const k in CLOUD_1130.days){const c=CLOUD_1130.days[k];if(!S.days[k])S.days[k]=cp(c);const L=S.days[k];
+    L.done=L.done||{};L.meals=L.meals||{};L.extras=L.extras||[];
+    for(const f of['w','wEst','creatine','vitd','tpl','train'])if((L[f]===undefined||L[f]===null||L[f]===false||L[f]==='')&&c[f]!==undefined)L[f]=cp(c[f]);
+    if(c.water&&!(L.water>=c.water))L.water=c.water;
+    for(const m in c.done||{})if(c.done[m]&&!L.done[m]){if(c.meals&&c.meals[m])L.meals[m]=cp(c.meals[m]);if(m==='bfast'&&c.bf)L.bf=cp(c.bf);if(m==='pre'&&c.pre)L.pre=cp(c.pre);L.done[m]=true}
+    if(!L.extras.length&&(c.extras||[]).length)L.extras=cp(c.extras)}
+  S.restore1202c=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
