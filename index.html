@@ -1455,6 +1455,27 @@ if(!S.restore1202&&!(S.days['2026-11-20'])){const old=S;restoreRemote(CLOUD_1130
   for(const k in old)if(/^seed/.test(k)&&!S[k])S[k]=old[k];
   S.restore1202=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(!S.restore1202){S.restore1202=1;save()}
+// 12/02 补：上一段只在「没有 11/20」时恢复，手机上可能还留着空的天，所以没生效。改成逐天补：本机这天没有打勾的餐、没有加餐、没有体重，就用云端那天；缺的训练补上；12/01 午饭和晚饭为空就重写。不会盖掉本机已有的记录，只跑一次
+if(!S.restore1202b){const empty=d=>!d||(!Object.values(d.done||{}).some(Boolean)&&!(d.extras||[]).length&&!d.w);
+  for(const k in CLOUD_1130.days)if(empty(S.days[k])&&!empty(CLOUD_1130.days[k]))S.days[k]=JSON.parse(JSON.stringify(CLOUD_1130.days[k]));
+  for(const x of CLOUD_1130.sessions||[])if(!S.sessions.some(y=>y.date===x.date))S.sessions.push(JSON.parse(JSON.stringify(x)));
+  S.sessions.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  for(const k in CLOUD_1130)if(/^seed/.test(k)&&!S[k])S[k]=CLOUD_1130[k];
+  const D=day('2026-12-01');
+  if(!(D.meals&&D.meals.lunch&&D.meals.lunch.items&&D.meals.lunch.items.length&&D.done.lunch)){S.seed1201l=0}
+  if(!(D.meals&&D.meals.dinner&&D.meals.dinner.items&&D.meals.dinner.items.length&&D.done.dinner)){S.seed1201d=0}
+  S.restore1202b=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+if(!S.seed1201l){const D=day('2026-12-01');
+  setItems(D,'lunch',[
+    ['cx',138,{n:'烤鸡翅 6 只（可食部分）',p:22,c:2,f:13,k:209,est:1}],
+    ['cx',50,{n:'辣椒粉味薯片',p:6.2,c:54,f:29,k:508,fib:4.7}],
+    ['cx',223,{n:'Brie 培根辣椒酱三明治',p:12.6,c:26,f:11.5,k:264,fib:2.7}],
+    ['cx',330,{n:'Goodness 蛋白奶昔',p:10.6,c:5,f:.3,k:66,ca:290,pot:240,b12:.17}]]);
+  D.done.lunch=true;S.seed1201l=1;save()}
+if(!S.seed1201d){const D=day('2026-12-01');
+  setItems(D,'dinner',[['cx',200,{n:'叉烧肠粉 2 条（估）',p:5.5,c:23,f:4,k:150,fib:.5,est:1}],
+    ['cx',200,{n:'玉子豆腐金针菇肉末 半盘（估）',p:7.5,c:5,f:10,k:140,fib:1,est:1}],['rice',250]]);
+  D.done.dinner=true;S.seed1201d=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
