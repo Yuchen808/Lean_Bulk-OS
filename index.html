@@ -1489,6 +1489,20 @@ if(!S.restore1202c){const cp=x=>JSON.parse(JSON.stringify(x));
 if(!S.seed1202d){const D=day('2026-12-02');
   setItems(D,'dinner',[['cb_ck',170],['cx',75,{n:'肉末豆腐金针菇（剩菜，估）',p:10,c:4,f:7,k:115,fib:1,est:1}],['rice',300],['v_broc',200],['oil',5]]);
   D.done.dinner=true;S.seed1202d=1;save()}
+// 12/03 D3 训练（Whole Body_2A，08:10 起 49 分钟，总容量 12,826 kg，4 PR，Strong 截图；热身 / 递减组不算；下拉是反握（Strong 名 Lat Pulldown (Machine)）；侧平举用哑铃；Y 举 4 组按前 2 左后 2 右），只跑一次
+if(!S.seed1203t){if(!S.sessions.some(x=>x.date==='2026-12-03')){
+  const st=a=>{const r1=v=>Math.round(v*10)/10;return{w:r1(a.reduce((x,y)=>x+y[0],0)/a.length),r:r1(a.reduce((x,y)=>x+y[1],0)/a.length),n:a.length,all:a}};
+  const L=st([[2.3,10],[2.3,16]]),R=st([[2.3,10],[2.3,10]]);
+  S.sessions.push({date:'2026-12-03',day:'D3',src:'seed',name:'Whole Body_2A',sets:{
+    d3a:st([[61.3,7],[51.3,11],[51.3,9]]),
+    d3b:st([[57,10],[57,10],[57,8]]),
+    d3d:st([[13.5,25],[13.5,25],[13.5,25]]),
+    d2e:st([[102,25],[109,18],[109,16]]),
+    d1d:st([[16,18],[16,12]]),
+    d3g:{w:L.w,r:L.r,wR:R.w,rR:R.r},
+    d3e:st([[29.5,20]])}});
+  S.sessions.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);day('2026-12-03').train=true}
+  S.seed1203t=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
