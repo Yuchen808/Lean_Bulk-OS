@@ -1511,6 +1511,16 @@ if(!S.seed1204l){const D=day('2026-12-04');
     ['cx',45,{n:'牛排味薯片',p:6.9,c:53,f:31,k:524,fib:4.0}],
     ['cx',138,{n:'中式鸡翅（可食部分，宏量估）',p:22,c:5,f:11.5,k:209,est:1}]]);
   D.done.lunch=true;S.seed1204l=1;save()}
+// 12/04 晚：Texas Joe's（份量按店里一份估，吃掉的比例是他说的；只覆盖晚餐并打勾，只跑一次）
+if(!S.seed1204d){const D=day('2026-12-04');
+  setItems(D,'dinner',[
+    ['cx',180,{n:'烟熏牛小排（熟，一份约 300g 肉吃 60%）',p:22,c:0,f:34,k:400,est:1}],
+    ['cx',175,{n:'烟熏牛胸 brisket（熟，一份约 250g 吃 70%）',p:26,c:0,f:20,k:290,est:1}],
+    ['cx',30,{n:'烤骨髓（约 60g 吃 50%）',p:7,c:0,f:84,k:786,est:1}],
+    ['cx',40,{n:'白吐司 1 片',p:9,c:49,f:3.2,k:265,fib:2.5,est:1}],
+    ['cx',75,{n:'Mac and cheese（约 300g 吃 25%）',p:9,c:20,f:11,k:220,est:1}],
+    ['cx',100,{n:'凉拌卷心菜 + 腌洋葱 + 酸黄瓜',p:1,c:8,f:0.2,k:40,fib:2,est:1}]]);
+  D.done.dinner=true;S.seed1204d=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
