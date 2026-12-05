@@ -1525,6 +1525,23 @@ if(!S.seed1204d){const D=day('2026-12-04');
 if(!S.seed1205b){const D=day('2026-12-05');
   setItems(D,'bfast',[['oat',45],['milk',300],['pb',15],['ban',1]]);
   D.done.bfast=true;S.seed1205b=1;save()}
+// 12/05 D4 训练（Whole Body_2B，10:37 起，上午练到一半肚子痛，下午补完，Strong 计 3h28m，13984 kg，2 PR，第 130 次；递减组不算；单臂划船 7 组按前 3 左后 4 右，腿弯举 6 组按前 3 左后 3 右；坐姿宽握划船是课表外加的中背，下午改成夹肩胛的标准动作），只跑一次
+if(!S.seed1205t){if(!S.sessions.some(x=>x.date==='2026-12-05')){
+  const st=a=>{const r1=v=>Math.round(v*10)/10;return{w:r1(a.reduce((x,y)=>x+y[0],0)/a.length),r:r1(a.reduce((x,y)=>x+y[1],0)/a.length),n:a.length,all:a}};
+  const rowL=st([[18,12],[18,12],[18,12]]),rowR=st([[18,12],[18,12],[18,12],[18,10]]);
+  const lcL=st([[11.3,12],[11.3,10],[11.3,12]]),lcR=st([[11.3,12],[11.3,12],[11.3,10]]);
+  S.sessions.push({date:'2026-12-05',day:'D4',src:'seed',name:'Whole Body_2B',sets:{
+    d4a:st([[34,12],[34,11],[34,8]]),
+    d4b:{w:rowL.w,r:rowL.r,wR:rowR.w,rR:rowR.r},
+    d4f:{w:lcL.w,r:lcL.r,wR:lcR.w,rR:lcR.r},
+    d2f:st([[4.6,18],[4.6,18],[4.6,20]]),
+    d1d:st([[16,18],[16,12]]),
+    d4g:st([[40,16],[40,14],[40,14]]),
+    d4e:st([[15.9,12],[15.9,12],[15.9,13]]),
+    d4d:st([[10,13],[10,16],[10,11],[10,14],[10,11],[10,16]]),
+    d2b_scr:st([[34,10],[31.8,8],[29.5,10]])}});
+  S.sessions.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);day('2026-12-05').train=true}
+  S.seed1205t=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
