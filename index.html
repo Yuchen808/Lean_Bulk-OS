@@ -1521,6 +1521,10 @@ if(!S.seed1204d){const D=day('2026-12-04');
     ['cx',75,{n:'Mac and cheese（约 300g 吃 25%）',p:9,c:20,f:11,k:220,est:1}],
     ['cx',100,{n:'凉拌卷心菜 + 腌洋葱 + 酸黄瓜',p:1,c:8,f:0.2,k:40,fib:2,est:1}]]);
   D.done.dinner=true;S.seed1204d=1;save()}
+// 12/05 早餐（练前 2 小时多）：燕麦 45g + 全脂牛奶 300ml + 花生酱 15g + 香蕉 1（只覆盖早餐并打勾，只跑一次）
+if(!S.seed1205b){const D=day('2026-12-05');
+  setItems(D,'bfast',[['oat',45],['milk',300],['pb',15],['ban',1]]);
+  D.done.bfast=true;S.seed1205b=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
