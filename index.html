@@ -1542,6 +1542,14 @@ if(!S.seed1205t){if(!S.sessions.some(x=>x.date==='2026-12-05')){
     d2b_scr:st([[34,10],[31.8,8],[29.5,10]])}});
   S.sessions.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);day('2026-12-05').train=true}
   S.seed1205t=1;save()}
+// 12/05 下午加餐（第二段训练前）：mac and cheese 100g + 煮白菜 60g 熟重，只跑一次
+if(!S.seed1205s){const D=day('2026-12-05');
+  D.extras.push(snackEntry({n:'Mac and cheese + 煮白菜',snack:1,items:[['cx',100,{n:'Mac and cheese（估）',p:7,c:20,f:8,k:180,fib:1,ca:150,est:1}],['v_cab',60]]}));
+  S.seed1205s=1;save()}
+// 12/05 晚饭：带皮鸡腿 220g 生重 + 混合蔬菜 150g + 米饭 320g 熟重（没说油，不算）（只覆盖晚饭并打勾，只跑一次）
+if(!S.seed1205d){const D=day('2026-12-05');
+  setItems(D,'dinner',[['cx',220,{n:'带皮鸡腿（生）',p:16.5,c:0,f:16.9,k:221,fe:.8,zn:1.7,b12:.4,est:1}],['veg',150],['rice',320]]);
+  D.done.dinner=true;S.seed1205d=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
