@@ -1550,6 +1550,16 @@ if(!S.seed1205s){const D=day('2026-12-05');
 if(!S.seed1205d){const D=day('2026-12-05');
   setItems(D,'dinner',[['cx',220,{n:'带皮鸡腿（生）',p:16.5,c:0,f:16.9,k:221,fe:.8,zn:1.7,b12:.4,est:1}],['veg',150],['rice',320]]);
   D.done.dinner=true;S.seed1205d=1;save()}
+// 12/06 早餐：sourdough 75g + 花生酱 15g（只覆盖早餐并打勾，只跑一次）
+if(!S.seed1206b){const D=day('2026-12-06');
+  setItems(D,'bfast',[['sd',75],['pb',15]]);
+  D.done.bfast=true;S.seed1206b=1;save()}
+// 12/06 午饭：米饭 325g 熟 + 熟牛肉 70g + 熟猪肉 150g + 熟鸡肉 50g + 油 10g + 四季豆和韭葱 100g（各半，估）（只覆盖午饭并打勾，只跑一次）
+if(!S.seed1206l){const D=day('2026-12-06');
+  setItems(D,'lunch',[['rice',325],['cx',70,{n:'熟牛肉（估）',p:26,c:0,f:15,k:250,fe:2.6,zn:6,b12:2.5,est:1}],
+    ['cx',150,{n:'熟猪肉（估）',p:26,c:0,f:15,k:242,zn:3,b12:.7,est:1}],['cx',50,{n:'熟鸡肉（估）',p:27,c:0,f:7,k:180,est:1}],
+    ['oil',11],['v_bean',50],['cx',50,{n:'韭葱 leek',p:1.5,c:14,f:.3,k:61,fib:1.8,vc:12,est:1}]]);
+  D.done.lunch=true;S.seed1206l=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
