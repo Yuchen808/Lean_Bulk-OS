@@ -1567,6 +1567,10 @@ if(!S.seed1207l){const D=day('2026-12-07');
   setItems(D,'lunch',[['rice',300],['veg',100],['oil',10],['cx',70,{n:'熟猪肉末 5%（估）',p:26,c:0,f:8,k:180,zn:3.5,b12:.7,est:1}],
     ['cx',130,{n:'鸭腿 带皮 熟（Morrisons，估）',p:24,c:0,f:17,k:250,fe:2.7,zn:2.7,b12:.4,est:1}]]);
   D.done.lunch=true;S.seed1207l=1;save()}
+// 12/07 加餐：葡萄干 15g，只跑一次
+if(!S.seed1207s){const D=day('2026-12-07');
+  D.extras.push(snackEntry({n:'葡萄干',snack:1,items:[['cx',15,{n:'葡萄干',p:3.1,c:79,f:.5,k:299,fib:3.7,ca:50,fe:1.9,pot:749,mg:32,zn:.2}]]}));
+  S.seed1207s=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
