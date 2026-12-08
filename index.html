@@ -1571,6 +1571,15 @@ if(!S.seed1207l){const D=day('2026-12-07');
 if(!S.seed1207s){const D=day('2026-12-07');
   D.extras.push(snackEntry({n:'葡萄干',snack:1,items:[['cx',15,{n:'葡萄干',p:3.1,c:79,f:.5,k:299,fib:3.7,ca:50,fe:1.9,pot:749,mg:32,zn:.2}]]}));
   S.seed1207s=1;save()}
+// 12/08 训练：Whole Body_1A（D1），06:38 开始 1h15m，10805 kg，8 PR；热身组和递减组不算，只跑一次
+if(!S.seed1208t){if(!S.sessions.some(x=>x.date==='2026-12-08')){
+  const st=a=>{const r1=v=>Math.round(v*10)/10;return{w:r1(a.reduce((x,y)=>x+y[0],0)/a.length),r:r1(a.reduce((x,y)=>x+y[1],0)/a.length),n:a.length,all:a}};
+  S.sessions.push({date:'2026-12-08',day:'D1',src:'seed',sets:{
+    d1a:st([[45,13],[45,12],[45,8]]),d1f:st([[50,12],[50,9],[50,11]]),d1b:st([[63,10],[63,9],[63,8]]),
+    d1d:st([[16,20],[16,12]]),d1c:st([[51.3,12],[51.3,12],[51.3,12]]),d1e:st([[6.8,15],[6.8,17],[6.8,15]]),
+    d1g:st([[16,10],[16,11],[16,11]])}});
+  S.sessions.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);day('2026-12-08').train=true}
+  S.seed1208t=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
