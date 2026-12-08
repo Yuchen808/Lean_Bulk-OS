@@ -1580,6 +1580,17 @@ if(!S.seed1208t){if(!S.sessions.some(x=>x.date==='2026-12-08')){
     d1g:st([[16,10],[16,11],[16,11]])}});
   S.sessions.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);day('2026-12-08').train=true}
   S.seed1208t=1;save()}
+// 12/08 晚饭（餐厅，估）：沙茶牛腩面 熟面 200g + 牛腩约 100g 熟 + 沙茶酱约 15g；虾 2 只、鱼 2 片、青口 2 只；炒饭一小碟约 150g；冬阴功汤约 250ml（只覆盖晚饭并打勾，只跑一次）
+if(!S.seed1208d){const D=day('2026-12-08');
+  setItems(D,'dinner',[['cx',200,{n:'熟面条（估）',p:4.5,c:27,f:1,k:138,fib:1.2,est:1}],
+    ['cx',100,{n:'牛腩 熟（估）',p:22,c:0,f:20,k:270,fe:3,zn:6,b12:2.5,est:1}],
+    ['cx',15,{n:'沙茶酱（估）',p:8,c:18,f:55,k:600,est:1}],
+    ['cx',30,{n:'虾 2 只 熟（估）',p:24,c:0,f:.3,k:99,zn:1.6,b12:1.1,est:1}],
+    ['cx',60,{n:'白鱼 2 片 熟（估）',p:20,c:0,f:1,k:90,b12:1,est:1}],
+    ['cx',20,{n:'青口 2 只 肉（估）',p:24,c:7,f:4.5,k:172,fe:6.7,zn:2.7,b12:24,est:1}],
+    ['cx',150,{n:'炒饭（估）',p:4.5,c:25,f:6,k:170,fib:.8,est:1}],
+    ['cx',250,{n:'冬阴功汤（估）',p:1.5,c:2.5,f:1.5,k:30,est:1}]]);
+  D.done.dinner=true;S.seed1208d=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
