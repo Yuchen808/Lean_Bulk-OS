@@ -1591,6 +1591,10 @@ if(!S.seed1208d){const D=day('2026-12-08');
     ['cx',150,{n:'炒饭（估）',p:4.5,c:25,f:6,k:170,fib:.8,est:1}],
     ['cx',250,{n:'冬阴功汤（估）',p:1.5,c:2.5,f:1.5,k:30,est:1}]]);
   D.done.dinner=true;S.seed1208d=1;save()}
+// 12/08 晚饭补：半碟熟鸡约 65g（带皮，按白切鸡估），只跑一次
+if(!S.seed1208d2){const D=day('2026-12-08');
+  setItems(D,'dinner',[...getItems(D,'dinner'),['cx',65,{n:'熟鸡 带皮（估）',p:25,c:0,f:10,k:195,zn:1.8,b12:.3,est:1}]]);
+  D.done.dinner=true;S.seed1208d2=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
