@@ -1595,6 +1595,10 @@ if(!S.seed1208d){const D=day('2026-12-08');
 if(!S.seed1208d2){const D=day('2026-12-08');
   setItems(D,'dinner',[...getItems(D,'dinner'),['cx',65,{n:'熟鸡 带皮（估）',p:25,c:0,f:10,k:195,zn:1.8,b12:.3,est:1}]]);
   D.done.dinner=true;S.seed1208d2=1;save()}
+// 12/08 晚饭改：熟面 200g → 250g（他说更可能是 250），只跑一次
+if(!S.seed1208d3){const D=day('2026-12-08');
+  setItems(D,'dinner',getItems(D,'dinner').map(it=>it[2]&&it[2].n==='熟面条（估）'?[it[0],250,it[2]]:it));
+  S.seed1208d3=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
