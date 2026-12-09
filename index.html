@@ -1502,6 +1502,10 @@ if(!S.seed1202d){const D=day('2026-12-02');
   setItems(D,'dinner',[['cb_ck',170],['cx',75,{n:'肉末豆腐金针菇（剩菜，估）',p:10,c:4,f:7,k:115,fib:1,est:1}],['rice',300],['v_broc',200],['oil',5]]);
   D.done.dinner=true;S.seed1202d=1;save()}
 // 12/03 D3 训练（Whole Body_2A，08:10 起 49 分钟，总容量 12,826 kg，4 PR，Strong 截图；热身 / 递减组不算；下拉是反握（Strong 名 Lat Pulldown (Machine)）；侧平举用哑铃；Y 举 4 组按前 2 左后 2 右），只跑一次
+// 12/09 旧版本重跑了加餐 seed：12/05、12/07 的加餐各重复了一条，去掉完全相同的重复项，只跑一次
+if(!S.fix1209dup){for(const d of ['2026-12-05','2026-12-07']){const D=S.days[d];if(D&&D.extras){const seen=new Set();
+  D.extras=D.extras.filter(x=>{const k=JSON.stringify(x);if(seen.has(k))return false;seen.add(k);return true})}}
+  S.fix1209dup=1;save()}
 // 12/09 云端恢复时 seed 标记丢了：12/03–12/08 的数据已经在，把标记补上，避免加餐重复，只跑一次
 if(!S.fix1209flags){const has=d=>S.days[d]&&Object.values(S.days[d].done||{}).some(Boolean);
   if(has('2026-12-05')&&has('2026-12-07'))['seed1203t','seed1204l','seed1204d','seed1205b','seed1205t','seed1205s','seed1205d','seed1206b','seed1206l','seed1207l','seed1207s','seed1208t','seed1208d','seed1208d2','seed1208d3','seed1208d4'].forEach(k=>S[k]=1);
