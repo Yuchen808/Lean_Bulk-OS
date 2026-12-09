@@ -521,7 +521,16 @@ function toast(m){const e=document.createElement('div');e.textContent=m;e.style.
 
 function render(){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===TAB));
-  $('#app').innerHTML=({today:vToday,train:vTrain,trend:vTrend,set:vSet})[TAB]();
+  $('#app').innerHTML=syncWarn()+({today:vToday,train:vTrain,trend:vTrend,set:vSet})[TAB]();
+}
+// 同步没在工作时，每个页面顶部都挂红条（12/09：token 被清后 app 静默不同步了 7 天，没人发现）
+function syncWarn(){
+  if(TAB==='set')return '';
+  const st=(typeof SYNC!=='undefined'&&SYNC.st)||{};let m='';
+  if(!ghTok())m='云端同步没开：现在的数据只在这台手机上，被清就没了。去「设置」粘 token。';
+  else if(st.err)m='云端同步失败：'+st.err+'。去「设置」看原因。';
+  else if(st.at&&Date.now()-Date.parse(st.at)>36*3600e3)m='已经超过 36 小时没同步到云端。打开设置点一次同步。';
+  return m?`<div class="card" style="background:#c81c12;color:#fff;font-weight:600">${m}</div>`:'';
 }
 
 function macroGoal(){const k=S.settings.kcal,p=S.settings.prot,f=S.settings.fat||Math.round(k*0.22/9);return{f,c:Math.round((k-p*4-f*9)/4)}}
