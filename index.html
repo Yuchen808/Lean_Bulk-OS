@@ -1608,6 +1608,12 @@ if(!S.seed1208d3){const D=day('2026-12-08');
 if(!S.seed1208d4){const D=day('2026-12-08');
   setItems(D,'dinner',[...getItems(D,'dinner'),['rice',150]]);
   S.seed1208d4=1;save()}
+// 12/09 晚饭：熟牛肉末 200g（20% 脂肪，按 USDA 80/20 煎熟估）+ 四季豆 50g + 番茄 80g + 干意面 168g 煮熟（只覆盖晚饭并打勾，只跑一次）
+if(!S.seed1209d){const D=day('2026-12-09');
+  setItems(D,'dinner',[['cx',200,{n:'牛肉末 20% 脂 熟（估）',p:25.9,c:0,f:17.6,k:270,fe:2.6,zn:6.1,b12:2.7,est:1}],
+    ['cx',168,{n:'意面 干重',p:13,c:71,f:1.5,k:359,fib:3,fe:1.3}],
+    ['v_bean',50],['v_tom',80]]);
+  D.done.dinner=true;S.seed1209d=1;save()}
 render();
 BOOT=false;if(ghTok())syncNow();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
