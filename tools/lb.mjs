@@ -33,7 +33,8 @@ const args = process.argv.slice(2);
 const flag = n => { const i = args.indexOf('--' + n); if (i < 0) return null; const v = args[i + 1]; args.splice(i, v && !v.startsWith('--') ? 2 : 1); return v && !v.startsWith('--') ? v : true };
 const DRY = !!flag('dry');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const die = (m, code = 2) => { console.error('错误：' + m); process.exit(code) };
+// 不直接 process.exit：Windows 上 fetch 的连接还在关时 exit 会触发 libuv 断言崩溃
+const die = (m, code = 2) => { console.error('错误：' + m); const e = new Error(m); e.exitCode = code; throw e };
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const plain = x => JSON.parse(JSON.stringify(x)); // vm 里的对象转成本地对象再比较
 
@@ -116,6 +117,7 @@ function audit(cur, bak) {
 }
 
 const [cmd, ...rest] = args;
+try {
 const MEALS = ['pre', 'bfast', 'lunch', 'dinner'];
 switch (cmd) {
   case 'show': { const { doc } = await get(); K.normalizeDoc(doc, false); const ds = rest.length ? rest : [Object.keys(doc.days).sort().pop()]; for (const d of ds) console.log(fmtDay(doc, d)); break }
@@ -155,6 +157,7 @@ switch (cmd) {
   case 'backup': { const dir = rest[0] || path.join(here, '..', 'backups'); fs.mkdirSync(dir, { recursive: true }); const { doc, sha } = await get();
     const f = path.join(dir, 'data_cloud_' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 13) + '.json'); fs.writeFileSync(f, JSON.stringify(doc, null, 1)); console.log('已存 ' + f + '（sha ' + sha + '，' + Object.keys(doc.days).length + ' 天）'); break }
   case 'audit': { const bak = JSON.parse(fs.readFileSync(rest[0], 'utf8')); K.normalizeDoc(bak, false); const { doc } = await get(); K.normalizeDoc(doc, false);
-    const bad = audit(doc, bak); if (bad.length) { console.log('比备份少了：\n' + bad.join('\n')); process.exit(1) } console.log(`和备份逐天对比：${Object.keys(bak.days).length} 天、${bak.sessions.length} 次训练，一样都没少`); break }
+    const bad = audit(doc, bak); if (bad.length) { console.log('比备份少了（「内容变了」可能是他自己后来改的，逐条看）：\n' + bad.join('\n')); process.exitCode = 1; break } console.log(`和备份逐天对比：${Object.keys(bak.days).length} 天、${bak.sessions.length} 次训练，一样都没少`); break }
   default: console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n'));
 }
+} catch (e) { if (e.exitCode) process.exitCode = e.exitCode; else throw e }
