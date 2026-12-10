@@ -1,0 +1,393 @@
+// Lean Bulk OS 全部测试：node tests/run.mjs          （首次：cd tests && npm i）
+//   1. 合并引擎单元测试（tests/unit.mjs）
+//   2. 界面回归（legacy_seeds.js 造数据 → flows.js）
+//   3. 同步场景：本机 http://localhost 起站点（secure context，sw 和自动重载都会跑），GitHub API 用内存里的 mock（带 sha、409）
+//   4. agent 写入工具 tools/lb.mjs 对同一个 mock
+// 线上复测：node tests/run.mjs --url https://yuchen808.github.io/Lean_Bulk-OS/ （只跑同步场景，GitHub 仍是 mock，不碰真数据）
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
+const LIVE = argv.includes('--url') ? argv[argv.indexOf('--url') + 1] : null;
+const ONLY = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
+const CHROME = process.env.CHROME || [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'
+].find(p => fs.existsSync(p));
+const out = [];
+const ok = (n, c, info) => { if (process.env.LIVELOG) console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  ← ' + JSON.stringify(info)?.slice(0, 300))); out.push((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  ← ' + JSON.stringify(info)?.slice(0, 400))); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 不看 key 顺序的序列化（合并后字段顺序可能不同，内容一样就算一样）
+const stable = x => Array.isArray(x) ? '[' + x.map(stable).join(',') + ']' : x && typeof x === 'object' ? '{' + Object.keys(x).sort().map(k => JSON.stringify(k) + ':' + stable(x[k])).join(',') + '}' : JSON.stringify(x);
+
+/* ---------- mock GitHub contents API ---------- */
+const gh = {
+  text: null, sha: 'sha0', n: 0, puts: 0, gets: 0, hookPut: null, delayGet: 0, history: [],
+  set(doc) { this.text = typeof doc === 'string' ? doc : JSON.stringify(doc); this.sha = 'sha' + (++this.n) },
+  doc() { return JSON.parse(this.text) },
+  async handle(method, body) {
+    if (method === 'GET') {
+      this.gets++; if (this.delayGet) await sleep(this.delayGet);
+      if (this.text === null) return [404, { message: 'Not Found' }];
+      return [200, { sha: this.sha, size: Buffer.byteLength(this.text), content: Buffer.from(this.text, 'utf8').toString('base64') }];
+    }
+    if (method === 'PUT') {
+      this.puts++; const b = JSON.parse(body);
+      if (this.hookPut) { const h = this.hookPut; this.hookPut = null; const r = await h(b); if (r) return r }
+      if (this.text !== null && b.sha !== this.sha) return [409, { message: 'sha mismatch' }];
+      if (this.text === null && b.sha) return [422, { message: 'sha given for new file' }];
+      this.text = Buffer.from(b.content, 'base64').toString('utf8'); this.sha = 'sha' + (++this.n); this.history.push(this.sha);
+      return [200, { content: { sha: this.sha } }];
+    }
+    return [405, {}];
+  }
+};
+async function routeGH(route) {
+  const req = route.request();
+  const [status, body] = await gh.handle(req.method(), req.postData());
+  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers: { 'access-control-allow-origin': '*' } });
+}
+
+/* ---------- 本地站点（可以切换「线上新版本」） ---------- */
+const SERVE = { variant: '' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png' };
+const server = http.createServer((q, s) => {
+  const u = new URL(q.url, 'http://x');
+  if (u.pathname.startsWith('/gh')) { let b = ''; q.on('data', c => b += c); q.on('end', async () => { const [st, body] = await gh.handle(q.method, b); s.writeHead(st, { 'content-type': 'application/json' }); s.end(JSON.stringify(body)) }); return }
+  let f = path.join(ROOT, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); s.end(); return }
+  let data = fs.readFileSync(f);
+  if (f.endsWith('index.html') && SERVE.variant) data = Buffer.from(data.toString('utf8').replace('</html>', '<!-- ' + SERVE.variant + ' -->\n</html>'));
+  s.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); s.end(data);
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const PORT = server.address().port;
+const URL0 = LIVE || `http://localhost:${PORT}/`;
+
+const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+const errors = [];
+async function device(name, o = {}) {
+  const ctx = await browser.newContext({ serviceWorkers: o.sw ? 'allow' : 'block', timezoneId: 'Europe/London' });
+  await ctx.route('https://api.github.com/**', routeGH);
+  await ctx.addInitScript(({ token, pre }) => {
+    if (token && !localStorage.getItem('lbos.ghtoken')) localStorage.setItem('lbos.ghtoken', 'test_tok');
+    sessionStorage.setItem('lbos.skipgate', '1');
+    if (pre && !sessionStorage.getItem('pre_done')) { sessionStorage.setItem('pre_done', '1'); for (const k in pre) localStorage.setItem(k, pre[k]) }
+    // 写满模拟：window.__full = true 之后，写本机数据就抛 QuotaExceededError
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (window.__full && /^lbos\.(v1|base)$/.test(k)) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v) };
+  }, { token: o.token !== false, pre: o.pre || null });
+  if (o.clock) await ctx.clock.install({ time: o.clock });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(name + ': ' + e.message));
+  page.on('dialog', d => d.accept());
+  await page.goto(o.url || URL0);
+  if (o.token !== false) await idle(page);
+  return { ctx, page, name };
+}
+async function idle(page, ms = 8000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const busy = await page.evaluate(() => typeof SYNC === 'undefined' || SYNC.busy || !!SYNC.timer).catch(() => true);
+    if (!busy) return true; await sleep(100);
+  }
+  return false;
+}
+const ev = (d, fn, arg) => d.page.evaluate(fn, arg);
+const sync = d => ev(d, () => syncNow());
+const setVis = (d, v) => ev(d, v => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); Object.defineProperty(document, 'hidden', { value: v === 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, v);
+const dd = (doc, d) => doc.days[d] || (doc.days[d] = {});
+const cloudDay = d => gh.doc().days[d] || {};
+const legacy = fs.readFileSync(path.join(ROOT, 'tests', 'legacy_seeds.js'), 'utf8');
+const flows = fs.readFileSync(path.join(ROOT, 'tests', 'flows.js'), 'utf8');
+
+/* ---------- 0. 造测试数据：干净页面跑一遍冻结的旧 seed ---------- */
+let FIX;
+{
+  const d = await device('fixture', { token: false });
+  const n0 = await ev(d, () => Object.keys(S.days).length);
+  ok('启动时不再跑任何 seed（干净页面没有数据）', n0 <= 1, n0);
+  await d.page.addScriptTag({ content: legacy + '\nrunLegacySeeds();normalizeDoc(S,true);save();render();' });
+  FIX = await ev(d, () => JSON.stringify(stripLocal(S)));
+  const fx = JSON.parse(FIX);
+  ok('测试数据：旧 seed 造出 30+ 天、15+ 次训练', Object.keys(fx.days).length >= 30 && fx.sessions.length >= 15, [Object.keys(fx.days).length, fx.sessions.length]);
+  // 2. 界面回归
+  if (!LIVE && (!ONLY || ONLY === 'ui')) {
+    await d.page.addScriptTag({ content: flows });
+    await d.page.waitForSelector('#test-result', { timeout: 20000 }).catch(() => { });
+    const res = await d.page.$eval('#test-result', e => e.textContent).catch(() => 'FAIL 界面回归没跑出结果');
+    for (const l of res.split('\n').filter(Boolean)) out.push(l.replace(/^(PASS|FAIL) /, '$1 界面 · '));
+  }
+  await d.ctx.close();
+}
+const fresh = () => { gh.set(JSON.parse(FIX)); gh.puts = 0; gh.gets = 0; gh.hookPut = null; gh.delayGet = 0 };
+const want = name => !ONLY || ONLY === name;
+
+/* ---------- 3. 同步场景 ---------- */
+// 本机被清后恢复：空设备 + token → 全部回来，云端一个字不动
+if (want('restore')) {
+  fresh(); const sha0 = gh.sha;
+  const d = await device('清过的手机');
+  const n = await ev(d, () => Object.keys(S.days).length), nf = Object.keys(JSON.parse(FIX).days).length;
+  ok('本机被清：打开就从云端恢复全部天数', n === nf, [n, nf]);
+  ok('本机被清：恢复时不往云端写（云端 sha 没变）', gh.sha === sha0 && gh.puts === 0, [gh.sha, gh.puts]);
+  const ex = await ev(d, () => S.days['2026-11-08'].extras.length), exf = JSON.parse(FIX).days['2026-11-08'].extras.length;
+  ok('seed 标记全丢也不重跑：加餐条数和云端一样', ex === exf, [ex, exf]);
+  // 再清一次、云端去掉所有 seed 标记，还是不重复
+  const noflags = JSON.parse(FIX); for (const k in noflags) if (/^(seed|restore|fix)/.test(k)) delete noflags[k]; gh.set(noflags);
+  await ev(d, () => { localStorage.clear(); localStorage.setItem('lbos.ghtoken', 'test_tok') }); await d.page.reload(); await idle(d.page);
+  const tot = await ev(d, () => Object.values(S.days).reduce((a, D) => a + D.extras.length, 0));
+  const totf = Object.values(JSON.parse(FIX).days).reduce((a, D) => a + (D.extras || []).length, 0);
+  ok('云端没有 seed 标记、本机清空：加餐总数不变（没有重复）', tot === totf, [tot, totf]);
+  await d.ctx.close();
+}
+
+// 两台设备同时改 + 409 合并
+if (want('two')) {
+  fresh();
+  const A = await device('手机'), B = await device('电脑');
+  await ev(A, () => { VIEW = '2026-12-01'; TAB = 'today'; render(); document.querySelector('[data-a=water][data-v="500"]').click() });
+  await ev(B, () => { const D = day('2026-12-01'); D.w = 71.2; D.extras.push({ n: '测试香蕉', k: 105, p: 1 }); save() });
+  await Promise.all([idle(A.page), idle(B.page)]); await sync(A); await sync(B); await sync(A);
+  const c = cloudDay('2026-12-01');
+  ok('两台设备同时改同一天：喝水、体重、加餐都在云端', c.water >= 500 && c.w === 71.2 && (c.extras || []).some(x => x.n === '测试香蕉'), c);
+  const [a, b] = await Promise.all([A, B].map(d => ev(d, () => pruneDefaultDays(stripLocal(jclone(S))))));
+  const diff = Object.keys({ ...a.days, ...b.days }).filter(k => stable(a.days[k]) !== stable(b.days[k]));
+  ok('两台设备最后数据一样', stable(a) === stable(b), { diff, a: diff.map(k => a.days[k]), b: diff.map(k => b.days[k]), top: Object.keys(a).filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])) });
+  // 409：PUT 的一瞬间别的写入方（agent）改了云端
+  await ev(A, () => { day('2026-12-02').creatine = true; save() });
+  gh.hookPut = async () => { const doc = gh.doc(); doc.days['2026-12-02'] = doc.days['2026-12-02'] || {}; doc.days['2026-12-02'].vitd = true; gh.set(doc); return [409, { message: 'conflict' }] };
+  await idle(A.page); await sync(A);
+  const c2 = cloudDay('2026-12-02');
+  ok('409：重新读、合并、再写，两边的改动都在', c2.creatine === true && c2.vitd === true, c2);
+  await A.ctx.close(); await B.ctx.close();
+}
+
+// 编辑熬过拉取：GET 还在路上时点了喝水；离线改动联网后合并
+if (want('edit')) {
+  fresh();
+  const A = await device('手机');
+  gh.delayGet = 1200;
+  const p = sync(A); await sleep(300);
+  await ev(A, () => { day('2026-12-03').water = 1750; save() });
+  // 同时另一台设备改了云端
+  const doc = gh.doc(); dd(doc, '2026-12-03').w = 70.9; gh.set(doc);
+  await p; gh.delayGet = 0; await idle(A.page); await sync(A);
+  const c = cloudDay('2026-12-03');
+  ok('拉取途中的改动不被冲掉', c.water === 1750 && c.w === 70.9, c);
+  ok('本机也拿到了别人的改动', (await ev(A, () => S.days['2026-12-03'].w)) === 70.9);
+  // 离线：PUT 失败 → 改动留在本机 + 红条 → 联网后推上去
+  await A.ctx.route('https://api.github.com/**', r => r.abort());
+  await ev(A, () => { VIEW = '2026-12-04'; TAB = 'today'; render(); document.querySelector('[data-a=water][data-v="500"]').click() });
+  await idle(A.page); await sync(A);
+  const warn = await ev(A, () => (document.querySelector('.syncwarn') || {}).textContent || '');
+  ok('离线时亮红条', /同步失败/.test(warn), warn);
+  ok('离线时改动还在本机', (await ev(A, () => JSON.parse(localStorage.getItem('lbos.v1')).days['2026-12-04'].water)) >= 500);
+  await A.ctx.unroute('https://api.github.com/**'); await A.ctx.route('https://api.github.com/**', routeGH);
+  await sync(A);
+  ok('联网后推上去', cloudDay('2026-12-04').water >= 500, cloudDay('2026-12-04'));
+  // 拉下来的新数据不冲掉正在输入的体重
+  await ev(A, () => { VIEW = '2026-12-05'; TAB = 'today'; render(); const w = document.querySelector('#w'); w.focus(); w.value = '72.3' });
+  const d2 = gh.doc(); dd(d2, '2026-12-05').water = 2222; gh.set(d2);
+  await sync(A);
+  ok('拉取不冲掉正在输入的体重', (await ev(A, () => document.querySelector('#w').value)) === '72.3');
+  await ev(A, () => document.querySelector('[data-a=w]').click()); await idle(A.page); await sync(A);
+  ok('输入完保存后两边都在', cloudDay('2026-12-05').w === 72.3 && cloudDay('2026-12-05').water === 2222, cloudDay('2026-12-05'));
+  await A.ctx.close();
+}
+
+// 删除不复活
+if (want('delete')) {
+  fresh();
+  const A = await device('手机'), B = await device('电脑');
+  const d = '2026-11-08', n0 = await ev(A, d => S.days[d].extras.length, d);
+  await ev(A, d => { VIEW = d; TAB = 'today'; render(); document.querySelector('[data-a=rmx][data-i="0"]').click(); const D = S.days[d]; delete D.done.dinner; D.water = 0; save() }, d);
+  await idle(A.page); await sync(A);
+  // B 还是旧数据，改一个不相关的字段再同步
+  await ev(B, () => { day('2026-11-09').vitd = true; save() }); await idle(B.page); await sync(B);
+  const c = cloudDay(d);
+  ok('删掉的加餐不复活（另一台旧设备同步之后）', c.extras.length === n0 - 1, [c.extras.length, n0]);
+  ok('取消的打勾不复活', !c.done.dinner, c.done);
+  ok('清零的喝水不复活', !c.water, c.water);
+  ok('旧设备也跟着删了', (await ev(B, d => S.days[d].extras.length, d)) === n0 - 1);
+  ok('旧设备的改动也在', cloudDay('2026-11-09').vitd === true);
+  await A.ctx.close(); await B.ctx.close();
+}
+
+// 云端文件损坏 / 为空 / 结构不对：绝不覆盖
+if (want('corrupt')) {
+  for (const [label, txt] of [['损坏', '{"days":{"2026-12-01":'], ['为空', ''], ['只有 {}', '{}'], ['days 是数组', '{"days":[]}']]) {
+    fresh(); const A = await device('手机'); gh.set(txt); const s0 = gh.sha; gh.puts = 0;
+    await ev(A, () => { day('2026-12-06').water = 500; save() }); await idle(A.page); await sync(A);
+    const warn = await ev(A, () => { TAB = 'today'; render(); return (document.querySelector('.syncwarn') || {}).textContent || '' });
+    ok(`云端${label}：不写、亮红条`, gh.puts === 0 && gh.sha === s0 && gh.text === txt && /不会覆盖|同步已停/.test(warn), [gh.puts, warn]);
+    ok(`云端${label}：本机数据还在`, (await ev(A, () => S.days['2026-12-06'].water)) === 500);
+    await A.ctx.close();
+  }
+  // 云端文件被删了（以前同步过）→ 不重建
+  fresh(); const A = await device('手机'); gh.text = null; gh.puts = 0;
+  await ev(A, () => { day('2026-12-06').water = 500; save() }); await idle(A.page); await sync(A);
+  ok('云端文件不见了：不偷偷重建', gh.puts === 0 && gh.text === null, gh.puts);
+  await A.ctx.close();
+  // 本机数据损坏：另存一份，从云端恢复，不覆盖云端
+  fresh(); const sha0 = gh.sha;
+  const C = await device('本机坏了', { pre: { 'lbos.v1': '{"days":{"2026-1' } });
+  const st = await ev(C, () => ({ n: Object.keys(S.days).length, corrupt: Object.keys(localStorage).filter(k => k.startsWith('lbos.v1.corrupt.')).length, warn: (document.querySelector('.syncwarn') || {}).textContent || '' }));
+  ok('本机数据损坏：坏副本另存、从云端恢复、亮红条', st.corrupt === 1 && st.n === Object.keys(JSON.parse(FIX).days).length && /读不出来/.test(st.warn), st);
+  ok('本机数据损坏：云端没被动', gh.sha === sha0, [gh.sha, sha0]);
+  await C.ctx.close();
+}
+
+// 写满（quota）：亮红条，改动照样推到云端
+if (want('quota')) {
+  fresh(); const A = await device('满了的手机');
+  await ev(A, () => { window.__full = true; VIEW = '2026-12-07'; TAB = 'today'; render(); document.querySelector('[data-a=water][data-v="750"]').click() });
+  await idle(A.page); await sync(A);
+  const warn = await ev(A, () => { render(); return (document.querySelector('.syncwarn') || {}).textContent || '' });
+  ok('写满：亮红条说存不进', /存不进/.test(warn), warn);
+  ok('写满：改动还是推到了云端', cloudDay('2026-12-07').water >= 750, cloudDay('2026-12-07'));
+  await A.ctx.close();
+}
+
+// 跨午夜：停在今天的页面第二天切回来，喝水记到新的一天
+if (want('midnight')) {
+  const A = await device('跨午夜', { token: false, clock: new Date('2026-12-10T23:58:00Z') });
+  ok('午夜前 VIEW 是 12/10', (await ev(A, () => VIEW)) === '2026-12-10');
+  await setVis(A, 'hidden'); await A.page.clock.fastForward('05:00'); await setVis(A, 'visible');
+  const v = await ev(A, () => { document.querySelector('[data-a=water][data-v="500"]').click(); return { VIEW, w11: (S.days['2026-12-11'] || {}).water, w10: (S.days['2026-12-10'] || {}).water } });
+  ok('过了午夜切回来跳到 12/11，喝水记在 12/11', v.VIEW === '2026-12-11' && v.w11 === 500 && !v.w10, v);
+  // 一直开着跨午夜
+  await A.page.clock.fastForward('24:00:00');
+  ok('一直开着过午夜也会跳', (await ev(A, () => VIEW)) === '2026-12-12', await ev(A, () => VIEW));
+  // 停在过去某天的不跳
+  await ev(A, () => { VIEW = '2026-12-01'; render() }); await setVis(A, 'hidden'); await A.page.clock.fastForward('24:00:00'); await setVis(A, 'visible');
+  ok('停在过去某天的不跳', (await ev(A, () => VIEW)) === '2026-12-01');
+  await A.ctx.close();
+}
+
+// 自动重载不打断编辑；sw 不缓存 GitHub / 带 query 的请求
+if (want('reload') && !LIVE) {
+  fresh(); SERVE.variant = '';
+  const A = await device('重载', { token: false });
+  A.page.on('console', m => process.env.LIVELOG && console.log('con', m.text()));
+  await A.page.waitForFunction(() => VER.base !== null);
+  await ev(A, () => { window.__mark = 1; VER.at = 0 });
+  await ev(A, () => { TAB = 'train'; VIEW = '2026-12-10'; render(); DIRTY = true });
+  SERVE.variant = 'v2'; await ev(A, () => { window.__vt = []; const o = verText; verText = async () => { const h = await o(); window.__vt.push(h); return h } }); await setVis(A, 'visible'); await sleep(800);
+  ok('有没保存的训练草稿：新版本不重载', (await ev(A, () => window.__mark)) === 1 && (await ev(A, () => VER.pending)) === true, await ev(A, () => ({ m: window.__mark, VER, SECURE, busy: busyUI(), vis: document.visibilityState, vt: window.__vt })));
+  const nav = A.page.waitForEvent('load', { timeout: 5000 }).catch(() => null);
+  await setVis(A, 'hidden'); const reloaded = await nav;
+  ok('切到后台时再重载', !!reloaded && (await ev(A, () => window.__mark)) === undefined);
+  // 没在编辑：切回来就重载
+  await A.page.waitForFunction(() => VER.base !== null);
+  await ev(A, () => { window.__mark = 1; VER.at = 0 }); SERVE.variant = 'v3';
+  const nav2 = A.page.waitForEvent('load', { timeout: 5000 }).catch(() => null);
+  await setVis(A, 'visible');
+  ok('没在编辑：切回前台检测到新版本就重载', !!(await nav2));
+  // 弹层打开时不重载
+  await A.page.waitForFunction(() => VER.base !== null);
+  await ev(A, () => { window.__mark = 1; VER.at = 0; TAB = 'today'; render(); document.querySelector('[data-a=edit][data-k=lunch]').click() }); SERVE.variant = 'v4';
+  await setVis(A, 'visible'); await sleep(800);
+  ok('编辑一餐的弹层开着：不重载', (await ev(A, () => window.__mark)) === 1);
+  await A.ctx.close(); SERVE.variant = '';
+
+  const W = await device('sw', { token: false, sw: true });
+  await W.page.waitForFunction(() => navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => 1), null, { timeout: 8000 }).catch(() => { });
+  await W.page.reload(); await sleep(500);
+  const r = await ev(W, async () => {
+    await fetch('./index.html?_=' + Date.now()); await fetch('./core.js?_=1');
+    await fetch('http://127.0.0.1:' + location.port + '/manifest.json').catch(() => { }); // 跨域
+    await fetch('./manifest.json', { method: 'POST' }).catch(() => { });
+    await new Promise(r => setTimeout(r, 300));
+    const keys = []; for (const n of await caches.keys()) for (const q of await (await caches.open(n)).keys()) keys.push(q.url);
+    return { ctl: !!navigator.serviceWorker.controller, keys };
+  });
+  ok('sw 在 localhost 注册并接管', r.ctl, r);
+  ok('sw 不缓存带 query 的、跨域的请求', r.keys.length > 0 && !r.keys.some(u => u.includes('?') || u.includes('127.0.0.1')), r.keys);
+  await W.ctx.close();
+}
+
+// 导入备份 = 合并，不覆盖；两个标签页互相跟上；#add 链接写入熬过启动拉取
+if (want('misc') && !LIVE) {
+  fresh(); const A = await device('手机');
+  const bak = JSON.parse(FIX); bak.days['2026-12-03'] = { ...(bak.days['2026-12-03'] || {}), water: 2500, w: 70.7 }; bak.days['2026-11-08'].water = 1;
+  await ev(A, () => { day('2026-11-08').water = 3000; save() }); await idle(A.page); await sync(A);
+  await ev(A, () => { TAB = 'set'; render() });
+  await A.page.setInputFiles('#impf', { name: 'bak.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bak)) });
+  await sleep(500); await idle(A.page); await sync(A);
+  ok('导入备份：备份里多的喝水 / 体重加进来', cloudDay('2026-12-03').water === 2500 && cloudDay('2026-12-03').w === 70.7, cloudDay('2026-12-03'));
+  ok('导入备份：现有的值不被旧备份覆盖', cloudDay('2026-11-08').water === 3000, cloudDay('2026-11-08').water);
+  // 两个标签页
+  const P2 = await A.ctx.newPage(); await P2.goto(URL0); await idle(P2);
+  await ev(A, () => { day('2026-12-08').water = 1234; save() }); await sleep(300);
+  ok('另一个标签页马上跟上', (await P2.evaluate(() => (S.days['2026-12-08'] || {}).water)) === 1234);
+  await P2.evaluate(() => { day('2026-12-08').w = 72.2; save() }); await sleep(300);
+  ok('反过来也跟上，不会整份覆盖', (await ev(A, () => S.days['2026-12-08'])).w === 72.2 && (await ev(A, () => S.days['2026-12-08'])).water === 1234);
+  await A.ctx.close();
+  // #add 链接
+  fresh(); const doc = gh.doc(); doc.updatedAt = '2099-01-01T00:00:00Z'; gh.set(doc);
+  const add = Buffer.from(JSON.stringify({ d: '2026-12-09', k: 'lunch', items: [['测试午饭', 300, { p: 10, c: 20, f: 5, k: 165 }]] })).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+  const H = await device('链接写入', { url: URL0 + '#add=' + add });
+  await sync(H);
+  const l = cloudDay('2026-12-09');
+  ok('#add 链接写入熬过启动时的云端拉取', l.done.lunch && JSON.stringify(l.meals.lunch.items).includes('测试午饭'), l.meals);
+  ok('云端其他天没被动', Object.keys(gh.doc().days).length === Object.keys(JSON.parse(FIX).days).length);
+  await H.ctx.close();
+  // 没 token：整页拦住
+  const G = await browser.newContext(); const gp = await G.newPage(); await gp.goto(URL0);
+  ok('没 token：整页拦住要粘 token', await gp.evaluate(() => !!document.querySelector('[data-a=gsave]') && !document.querySelector('[data-a=water]')));
+  await G.route('https://api.github.com/**', routeGH); fresh();
+  await gp.fill('#gtok', 'test_tok'); await gp.click('[data-a=gsave]'); await idle(gp);
+  ok('粘上 token 一步就恢复全部记录', await gp.evaluate(n => Object.keys(S.days).length === n, Object.keys(JSON.parse(FIX).days).length));
+  await G.close();
+}
+
+/* ---------- 4. agent 写入工具 ---------- */
+if (want('tool') && !LIVE) {
+  fresh();
+  const env = { ...process.env, LB_API: `http://127.0.0.1:${PORT}/gh`, LB_TOKEN: 'test_tok' };
+  // 异步起子进程：mock 服务器在这个进程里，spawnSync 会把它卡死
+  const lb = (...a) => new Promise(res => { const c = spawn(process.execPath, [path.join(ROOT, 'tools', 'lb.mjs'), ...a], { env }); let so = '', se = ''; c.stdout.on('data', d => so += d); c.stderr.on('data', d => se += d); c.on('close', status => res({ status, stdout: so, stderr: se })) });
+  let r = await lb('extra', '2026-12-10', JSON.stringify({ n: 'Skyr 碗测试', items: [['skyr', 200], ['ban', 1]] }), '--id', 't1');
+  r = await lb('extra', '2026-12-10', JSON.stringify({ n: 'Skyr 碗测试', items: [['skyr', 200], ['ban', 1]] }), '--id', 't1');
+  const ex = cloudDay('2026-12-10').extras.filter(x => x.n === 'Skyr 碗测试');
+  ok('工具：同一个 id 跑两次只有一条', ex.length === 1 && /无变化/.test(r.stdout), [ex.length, r.stdout, r.stderr]);
+  ok('工具：营养和 app 算法一样（200g Skyr + 1 根香蕉 ≈ 23.3 g 蛋白）', Math.abs(ex[0].p - 23.3) < 0.2, ex[0]);
+  r = await lb('meal', '2026-12-10', 'dinner', '[["cb",200],["rice",250]]');
+  ok('工具：写一顿并打勾', cloudDay('2026-12-10').done.dinner && cloudDay('2026-12-10').meals.dinner.items.length === 2, r.stderr);
+  r = await lb('meal', '2026-12-10', 'dinner', '[["nope",200]]');
+  ok('工具：不认识的食材键拒绝写', r.status === 2 && /不认识/.test(r.stderr), r.stderr);
+  gh.hookPut = async () => { const d = gh.doc(); d.days['2026-12-10'].w = 72.8; gh.set(d); return [409, {}] };
+  r = await lb('set', '2026-12-10', 'water', '1500');
+  ok('工具：撞上 409 重新读再写，别人的改动保留', cloudDay('2026-12-10').water === 1500 && cloudDay('2026-12-10').w === 72.8, [r.stdout, r.stderr]);
+  r = await lb('session', '2026-12-10', 'D2', '{"d2a":[[40,8],[40,8],[40,7]],"d2h":{"L":[[10,12]],"R":[[10,11]]}}', '--id', 't-sess');
+  const s = gh.doc().sessions.find(x => x.id === 'agent:t-sess');
+  ok('工具：记训练（单侧动作拆左右）', s && s.sets.d2a.w === 40 && s.sets.d2a.n === 3 && s.sets.d2h.rR === 11, s);
+  // 手机拉下来，看到 agent 写的；手机删掉 agent 的加餐，工具再读也是删掉的
+  const A = await device('手机');
+  const seen = await ev(A, () => ({ ex: S.days['2026-12-10'].extras.map(x => x.n), d: S.days['2026-12-10'].done.dinner, s: S.sessions.some(x => x.id === 'agent:t-sess') }));
+  ok('手机拉到 agent 写的加餐、晚餐、训练', seen.ex.includes('Skyr 碗测试') && seen.d && seen.s, seen);
+  await ev(A, () => { const D = S.days['2026-12-10']; D.extras = D.extras.filter(x => x.n !== 'Skyr 碗测试'); save() }); await idle(A.page); await sync(A);
+  r = await lb('set', '2026-12-10', 'creatine', 'true');
+  ok('手机删掉 agent 的加餐，之后工具再写也不复活', !cloudDay('2026-12-10').extras.some(x => x.n === 'Skyr 碗测试') && cloudDay('2026-12-10').creatine === true, cloudDay('2026-12-10').extras);
+  gh.set('{"days":');
+  r = await lb('set', '2026-12-10', 'water', '9');
+  ok('工具：云端文件坏了拒绝写', r.status === 2 && gh.text === '{"days":', r.stderr);
+  await A.ctx.close();
+}
+
+ok('页面没有 JS 报错', errors.length === 0, errors);
+await browser.close(); server.close();
+
+// 单元测试
+if (!LIVE && (!ONLY || ONLY === 'unit')) {
+  const u = spawnSync(process.execPath, [path.join(ROOT, 'tests', 'unit.mjs')], { encoding: 'utf8' });
+  for (const l of u.stdout.split('\n')) if (/^(PASS|FAIL) /.test(l)) out.push(l.replace(/^(PASS|FAIL) /, '$1 合并 · '));
+}
+const fails = out.filter(x => x.startsWith('FAIL'));
+console.log(out.join('\n') + `\n\n${out.length - fails.length}/${out.length} PASS` + (LIVE ? '（线上 ' + LIVE + '）' : ''));
+process.exit(fails.length ? 1 : 0);
