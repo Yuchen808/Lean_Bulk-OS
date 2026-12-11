@@ -122,6 +122,12 @@ let FIX;
     const res = await d.page.$eval('#test-result', e => e.textContent).catch(() => 'FAIL 界面回归没跑出结果');
     for (const l of res.split('\n').filter(Boolean)) out.push(l.replace(/^(PASS|FAIL) /, '$1 界面 · '));
   }
+  // iOS 聚焦小于 16px 的输入框会放大页面（12/11 他报的「一填数字屏幕就跳」）
+  const small = await ev(d, async () => { const bad = [];
+    for (const t of ['today', 'train', 'set']) { TAB = t; render(); await new Promise(r => setTimeout(r, 50));
+      document.querySelectorAll('input:not([type=file]):not([type=checkbox]):not([type=radio]),select,textarea').forEach(e => { const f = parseFloat(getComputedStyle(e).fontSize); if (f < 16) bad.push(t + ' ' + (e.id || e.className) + ' ' + f) }) }
+    TAB = 'today'; render(); return bad });
+  ok('所有输入框字号 ≥16px（iOS 聚焦不放大）', small.length === 0, small);
   await d.ctx.close();
 }
 const fresh = () => { gh.set(JSON.parse(FIX)); gh.puts = 0; gh.gets = 0; gh.hookPut = null; gh.delayGet = 0 };

@@ -40,6 +40,8 @@ h1{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
 .stats>div+div{border-left:1px solid var(--rule);padding-left:12px}
 input[type=number],input[type=text],select{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--rule2);border-radius:8px;padding:9px 10px;min-width:0}
 input:focus,select:focus{outline:2px solid var(--ink);outline-offset:-1px}
+/* iOS 对小于 16px 的输入框聚焦时会自动放大页面，填完还得缩回去：所有输入框至少 16px */
+input[type],select,textarea{font-size:16px}
 #w.saved{border-color:var(--ok);background:var(--okbg);color:var(--ok);outline-color:var(--ok)}
 .nut .r{align-items:center;gap:10px}
 .nut .nm{flex:0 0 64px;white-space:nowrap}
