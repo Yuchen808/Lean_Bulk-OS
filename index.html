@@ -280,17 +280,20 @@ function verdict(ref){
 const e1rm=(w,r)=>w*(1+r/30);
 function lastSet(id,before){for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sessions[i];if(before&&ss.date>=before)continue;const x=ss.sets[id];if(x)return x}return null}
 function lastUsed(ids,before){for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sessions[i];if(ss.date<PLAN_FROM)break;if(before&&ss.date>=before)continue;for(const id of ids)if(ss.sets[id])return id}return null}
-function nextDay(before){for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sessions[i];if(before&&ss.date>=before)continue;if(PLAN[ss.day])return'D'+(+ss.day[1]%4+1)}return'D1'}
+function nextDay(before){for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sessions[i];if(before&&ss.date>=before)continue;if(PLAN[ss.day])return'D'+(+ss.day[1]%Object.keys(PLAN).length+1)}return'D1'}
 // Strong 动作名 → 这里的动作；没对上的按 Strong 原名单独记
 const STRONG_MAP={
+  'Lying Leg Curl (Machine)':'d5d_sc','Seated Leg Curl (Machine)':'d5d_sc','Leg Curl (Cable)':'d5d',
+  'Triceps Extension (Cable - Single Arm)':'d1h','Single Arm Triceps Extension (Cable)':'d1h','Triceps Kickback (Cable)':'d1h','Overhead Triceps Extension (Cable - Single Arm)':'d1h',
+  'Incline Bench Press (Dumbbell)':'d5a','Preacher Curl (Dumbbell)':'d5c','Preacher Curl (Barbell)':'d5c','Preacher Curl (Machine)':'d5c','Leg Extension (Machine)':'d5b_le',
   'Bench Press (Dumbbell)':'d1a','Lat Pulldown (Machine)':'d1b','Lat Pulldown (Cable)':'d1b',
-  'Squat (Smith Machine)':'d1c','Lateral Raise (Dumbbell)':'d1d','Triceps Extension (Cable)':'d1e',
+  'Squat (Smith Machine)':'d1c','Lateral Raise (Dumbbell)':'d1d','Triceps Extension (Cable)':'d1h',
   'Incline Bench Press (Smith Machine)':'d2a','Bent Over One Arm Row (Dumbbell)':'d2b',
   'Seated Wide-Grip Row (Cable)':'d2b_scr','Seated Row (Cable)':'d2b_scr',
   'Romanian Deadlift (Dumbbell)':'d2c','Romanian Deadlift (Barbell)':'d2c_bb','Cable Y Raise':'d3g','Calf Press on Seated Leg Press':'d2e','Cable Reverse Fly':'d2f','Cable EZ Bar Skull Crusher':'d2g','Bayesian Cable Curl':'d2h','Bicep Curl (Cable)':'d2h','Bicep Curl (Dumbbell)':'d2d_db','Leg Press':'d2e_lp','Calf Press on Leg Press':'d2e',
   'Bench Press (Smith Machine)':'d3a','Lunge (Dumbbell)':'d3c','Dumbbell Step Up':'d3c',
   'Face Pull (Cable)':'d3d','Cable Crunch':'d3e','Lateral Raise (Cable)':'d3f',
-  'Seated Overhead Press (Dumbbell)':'d4a','Lying Leg Curl (Machine)':'d4c',
+  'Seated Overhead Press (Dumbbell)':'d4a',
   'Hammer Curl (Dumbbell)':'d4d','Triceps Pushdown (Cable - Straight Bar)':'d4e',
   'Good Morning (Barbell)':'d4c','Triceps Pushdown (Cable - Rope)':'d4e',
   'Cable Leg Curl - Hamstring':'d4f','Cross Body Hammer Curl':'d4d',

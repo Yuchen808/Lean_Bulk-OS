@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const ctx = vm.createContext({ console });
 vm.runInContext(fs.readFileSync(new URL('../core.js', import.meta.url), 'utf8') +
-  ';var S={};this.K={pruneDefaultDays,merge3,normalizeDoc,validateDoc,patchInPlace,deq,defaultDay,hasRealData,jclone,snackEntry,stripLocal}', ctx);
+  ';var S={};this.K={pruneDefaultDays,merge3,normalizeDoc,validateDoc,patchInPlace,deq,defaultDay,hasRealData,jclone,snackEntry,stripLocal};this.PLAN=PLAN;this.ALT=ALT;this.UNI=UNI', ctx);
 const K = ctx.K, P = x => JSON.parse(JSON.stringify(x));
 const out = [];
 const ok = (n, c, info) => out.push((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  ← ' + JSON.stringify(info)));
@@ -106,6 +106,32 @@ L = P(B); R = P(B); L.days['2026-12-01'].water = 1800; R.days['2026-12-09'] = { 
 const M1 = m(B, L, R), M2 = m(B, R, L);
 ok('无冲突时合并对称', K.deq(M1, M2), [M1, M2]);
 ok('合并结果再合并不变', K.deq(m(B, M1, M1), M1));
+
+// 13. STRONG_MAP 体检（2026-12-13 加：d1e 删掉后 index.html 里的映射没跟着改，成了死映射；
+//     'Lying Leg Curl (Machine)' 还写了两遍，后一条静默盖掉前一条。两种都查。）
+{
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const body = html.slice(html.indexOf('const STRONG_MAP={') + 'const STRONG_MAP={'.length);
+  const src = body.slice(0, body.indexOf('\n};'));
+  const pairs = [...src.matchAll(/'([^']+)'\s*:\s*'([A-Za-z0-9_]+)'/g)].map(m => [m[1], m[2]]);
+  ok('STRONG_MAP 解析出条目', pairs.length > 30, pairs.length);
+
+  // 所有合法动作 id = PLAN 里的 + ALT 里的替代动作
+  const ids = new Set();
+  for (const d of Object.values(ctx.PLAN)) for (const e of d.ex) ids.add(e[0]);
+  for (const [base, alts] of Object.entries(ctx.ALT)) { ids.add(base); for (const a of alts) ids.add(a[0]) }
+
+  const dead = pairs.filter(([, id]) => !ids.has(id));
+  ok('STRONG_MAP 没有指向不存在动作的死映射', dead.length === 0, dead);
+
+  const seen = new Map(), dup = [];
+  for (const [k, v] of pairs) { if (seen.has(k) && seen.get(k) !== v) dup.push([k, seen.get(k), v]); seen.set(k, v) }
+  ok('STRONG_MAP 没有同名不同值的重复键', dup.length === 0, dup);
+
+  // UNI 里的 id 必须真的存在，否则单侧计数会悄悄失效
+  const ghostUni = [...ctx.UNI].filter(id => !ids.has(id));
+  ok('UNI 里没有不存在的动作 id', ghostUni.length === 0, ghostUni);
+}
 
 const fails = out.filter(x => x.startsWith('FAIL'));
 console.log(out.join('\n') + `\n\n${out.length - fails.length}/${out.length} PASS`);
