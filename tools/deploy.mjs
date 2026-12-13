@@ -17,6 +17,7 @@ const sh = (cmd, args, o = {}) => spawnSync(cmd, args, { cwd: ROOT, encoding: 'u
 const die = m => { console.error('DEPLOY FAIL: ' + m); process.exit(1) };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+async function live() { try { const r = await fetch(URL + 'sw.js?' + Date.now(), { cache: 'no-store' }); return ((await r.text()).match(/lbos-v\d+/) || [])[0] } catch { return null } }
 const want = (fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').match(/lbos-v\d+/) || [])[0];
 if (!want) die('sw.js 里找不到 lbos-vN');
 
@@ -28,12 +29,16 @@ if (!process.argv.includes('--skip-local')) {
   }
 }
 
+// 改了 app 文件却没升 sw 版本：手机不会更新，下面的「线上版本号对上」也会假通过
+sh('git', ['fetch', '-q', 'origin', 'main']);
+const changed = sh('git', ['diff', '--name-only', 'origin/main..HEAD']).stdout.split(/\r?\n/).filter(f => /^(index\.html|core\.js|sw\.js|manifest)/.test(f));
+const liveNow = await live();
+if (changed.length && liveNow === want) die(`改了 ${changed.join(', ')}，sw.js 还是 ${want}（线上也是）：先升版本号`);
 let head = sh('git', ['rev-parse', 'HEAD']).stdout.trim();
 const p = sh('git', ['push', 'origin', 'main']);
 if (p.status !== 0) die('git push: ' + p.stderr);
 console.log(`pushed ${head.slice(0, 7)}，等线上变成 ${want}`);
 
-async function live() { try { const r = await fetch(URL + 'sw.js?' + Date.now(), { cache: 'no-store' }); return ((await r.text()).match(/lbos-v\d+/) || [])[0] } catch { return null } }
 function run() {
   const r = sh('gh', ['run', 'list', '-R', REPO, '-L', '5', '--json', 'databaseId,status,conclusion,headSha,createdAt']);
   try { return JSON.parse(r.stdout).find(x => x.headSha === head) || null } catch { return null }
