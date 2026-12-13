@@ -59,7 +59,7 @@
     ok('11/22 器械推胸归到 d1f', sess('2026-11-22').sets.d1f && sess('2026-11-22').sets.d1f.w === 43, Object.keys(sess('2026-11-22').sets));
     ok('11/24 轮到 D2', nextDay('2026-11-24') === 'D2', nextDay('2026-11-24'));
     ok('没有重复 id', new Set(ALL_EX.map(e => e[0])).size === ALL_EX.length);
-    idsOf('D2'); ok('显示组数和超级组', /A1 · 2 组 · 8–12 次/.test(document.body.textContent));
+    idsOf('D2'); ok('显示组数和超级组', /A1 · 3 组 · 8–12 次/.test(document.body.textContent));
 
     // 7b. 日历：练过的日子有绿点和淡绿底
     $$('.date.tap').click();
