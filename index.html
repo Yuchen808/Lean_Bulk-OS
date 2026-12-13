@@ -24,6 +24,8 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+/* 2026-12-13：iOS 主屏 app 里，页面比屏幕短（跑步页）时，底部 tab 栏会比其他页高出一个安全区。让每页都比屏幕高一点，和能滚动的页一样 */
+body{min-height:calc(100lvh + 1px)}
 button,[role=button]{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 html,body{margin:0;background:var(--paper);color:var(--ink)}
 body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;

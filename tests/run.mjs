@@ -419,6 +419,9 @@ if (want('tool') && !LIVE) {
     // 2026-12-13：周日晨重不够时，今天页挂了一个红色「数据不够」框；没结论就不显示，趋势页也不用红色
     const vd = await ev(A, () => { const keep = S.days; S.days = {}; VIEW = '2026-12-13'; TAB = 'today'; render(); const a = !!document.querySelector('#app .verdict'); TAB = 'trend'; render(); const b = !!document.querySelector('#app .verdict'), c = /数据不够/.test(document.querySelector('#app').innerText); S.days = keep; TAB = 'today'; VIEW = TODAY(); render(); return { a, b, c } });
     ok('没结论时今天页没有红框、趋势页不标红', !vd.a && !vd.b && vd.c, vd);
+    // 2026-12-13：跑步页比屏幕短，iPhone 主屏 app 里底部 tab 栏位置和别的页不一样；每页都要比屏幕高
+    const tall = await ev(A, () => ['today', 'train', 'run', 'trend', 'set'].map(k => { TAB = k; render(); return [k, document.documentElement.scrollHeight > innerHeight] }).filter(x => !x[1]).map(x => x[0]));
+    ok('每个页面都比屏幕高（底部 tab 栏位置一致）', tall.length === 0, tall);
     // 2026-12-13：点周条时页面上跳（每周行高 / 标题行高不一样，页面高度跟着变）；间歇条快慢段高度不同，看不出 4:3
     const runH = await ev(A, () => { TAB = 'run'; const hs = new Set(), ib = []; for (let n = 1; n <= 21; n++) { RW = n; render(); if (!document.querySelector('.rn.d')) hs.add(Math.round(document.querySelector('.wk').parentElement.getBoundingClientRect().height)); document.querySelectorAll('.ib i').forEach(i => ib.push(Math.round(i.getBoundingClientRect().height))) } RW = null; return { hs: [...hs], ib: [...new Set(ib)] } });
     ok('跑步页：21 周切来切去，周卡片高度不变（没记录的周）', runH.hs.length === 1, runH);
