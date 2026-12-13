@@ -416,6 +416,16 @@ if (want('tool') && !LIVE) {
     const view = await ev(A, () => { TAB = 'run'; render(); const t = document.querySelector('#app').innerText; VIEW = '2026-12-17'; TAB = 'today'; render(); const t2 = document.querySelector('#app').innerText; return { t, t2, n: (S.runs || []).length } });
     ok('手机跑步页：拉到跑步记录、画出 4×4 和计划', view.n >= 3 && /4×4/.test(view.t) && /全部 21 周计划/.test(view.t) && /快跑段/.test(view.t), view.t.slice(0, 400));
     ok('手机今天页：周四显示 4×4 卡片和已记', /4×4 间歇/.test(view.t2) && /已记/.test(view.t2), view.t2.slice(0, 300));
+    // 2026-12-13：五天课表后，训练页 D1–D5 切换按钮被挤出屏幕。每个页面在 375 宽下都不能有东西超出右边
+    await A.page.setViewportSize({ width: 375, height: 812 });
+    const over = await ev(A, () => { const bad = []; VIEW = '2026-12-13'; S.days[VIEW] = S.days[VIEW] || defaultDay(VIEW, S.settings); S.days[VIEW].train = true; DRAFT = null; TD = null;
+      for (const t of ['today', 'run', 'trend', 'set', ...Object.keys(PLAN).map(k => 'train:' + k)]) { TAB = t.split(':')[0]; if (t.startsWith('train:')) TD = t.slice(6); render(); const W = document.documentElement.clientWidth;
+        for (const el of document.querySelectorAll('#app *')) { const r = el.getBoundingClientRect(); if (r.width && r.right > W + 1) { bad.push(t + ' ' + el.tagName + '.' + el.className + ' ' + (el.textContent || '').trim().slice(0, 20) + ' right=' + Math.round(r.right)); break } }
+        // 切换条本身没出屏，但里面的按钮被挤出条外 / 文字溢出（旧版就是这样，单看屏幕边抓不到）
+        for (const s of document.querySelectorAll('#app .seg')) { const sr = s.getBoundingClientRect(); if (s.scrollWidth > s.clientWidth + 1) bad.push(t + ' .seg scrollWidth=' + s.scrollWidth + ' > ' + s.clientWidth);
+          for (const b of s.children) { const br = b.getBoundingClientRect(); if (br.right > sr.right + 1 || b.scrollWidth > b.clientWidth + 1) bad.push(t + ' .seg 按钮 ' + b.textContent.trim() + ' 溢出') } } }
+      return bad });
+    ok('375 宽下五个页面都没有东西超出屏幕右边', over.length === 0, over);
   }
   gh.set('{"days":');
   r = await lb('set', '2026-12-10', 'water', '9');

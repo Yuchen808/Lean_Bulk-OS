@@ -74,8 +74,9 @@ button.ghost{border-color:transparent;color:var(--muted);padding:6px 8px}
 .chips button{padding:6px 10px;font-size:13px}
 .ex{padding:12px 0;border-top:1px solid var(--rule)}
 .ex:first-of-type{border-top:0}
-.ex .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.ex .name{font-weight:600}
+.ex .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;align-items:baseline}
+.ex .name{font-weight:600;min-width:0;max-width:100%}
+.ex .name select{max-width:100%}
 .ex .rng{font-size:12px;color:var(--muted);white-space:nowrap}
 .ex .hint{font-size:12.5px;color:var(--muted);margin-top:4px}
 .ex .hint.up{color:var(--ink);font-weight:600}
@@ -446,8 +447,9 @@ function vTrain(){
     const savedSets={};for(const x of done)Object.assign(savedSets,x.sets);
     const P=PLAN[TD];
     if(done.length)h+=`<div class="sub" style="margin:0 2px 8px">这天已经存了：${done.map(x=>x.day).join('、')}</div>`;
-    h+=`<div class="row between" style="margin-bottom:12px"><div class="mid">${TD} · ${P.n}</div>
-    <div class="seg">${Object.keys(PLAN).map(k=>`<button data-a="td" data-v="${k}" class="${k===TD?'on':''}">${k}</button>`).join('')}</div></div>
+    // 课表日切换单独一行、按钮等分：PLAN 有几天都放得下（2026-12-13：五天后 D5 被挤出屏幕）
+    h+=`<div style="margin-bottom:12px"><div class="mid">${TD} · ${P.n}</div>
+    <div class="seg" style="display:flex;margin-top:8px">${Object.keys(PLAN).map(k=>`<button data-a="td" data-v="${k}" class="${k===TD?'on':''}" style="flex:1">${k}</button>`).join('')}</div></div>
     <div class="card">`;
     const alt=S.settings.alt||(S.settings.alt={});
     const shown=new Set();
