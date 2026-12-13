@@ -98,7 +98,7 @@
     // 9. 早餐组合
     $$('[data-a=edit][data-k=bfast]').click();
     $$('[data-a=ip][data-i="0"]').click();
-    ok('早餐第一个模板是 yw香蕉奶昔', JSON.stringify(day('2026-11-08').bf.map(x => x[0])) === JSON.stringify(['milk', 'pb', 'oat', 'cx', 'ban']) && Math.abs(sumItems(day('2026-11-08').bf).k - 757) < 15, sumItems(day('2026-11-08').bf));
+    ok('早餐第一个模板是 yw香蕉奶昔', JSON.stringify(day('2026-11-08').bf.map(x => x[0])) === JSON.stringify(['milk', 'oat', 'cx', 'ban']) && Math.abs(sumItems(day('2026-11-08').bf).k - 688) < 15, sumItems(day('2026-11-08').bf));
     $$('[data-a=ip][data-i="2"]').click();
     ok('早餐换成 3 全蛋', JSON.stringify(day('2026-11-08').bf) === JSON.stringify([['egg', 3], ['oil', 5]]), day('2026-11-08').bf);
     $$('#sheet').innerHTML = '';
@@ -137,11 +137,11 @@
 
     // 11b. 新肉都能生熟切换
     ok('牛羊火鸡猪都有熟重版', ['beef', 'lamb', 'tky', 'pork'].every(id => FOOD[id].raw && FOOD[id + '_ck'] && FOOD[id + '_ck'].rawOf === id && FOOD[id + '_ck'].p > FOOD[id].p), ['beef', 'lamb', 'tky', 'pork'].map(id => FOOD[id + '_ck']));
-    // 12. 练前可以按天改：默认香蕉 + 全麦吐司，点开换成 sourdough 组合，再加自定义
+    // 12. 练前可以按天改：默认 yw香蕉奶昔（2026-12-13 起），点开换成 sourdough 组合，再加自定义
     go('today', '2026-11-12');
     const P = day('2026-11-12'); P.train = true; delete P.pre; delete P.done.pre; render();
     const preOf = () => slots(P).find(x => x[0] === 'pre')[1];
-    ok('练前默认香蕉 + 全麦吐司', /香蕉/.test(preOf().d) && /全麦吐司/.test(preOf().d) && Math.abs(preOf().k - 161) < 3, preOf());
+    ok('练前默认 yw香蕉奶昔（不加花生酱）', /燕麦 75g/.test(preOf().d) && /奇亚籽/.test(preOf().d) && !/花生酱/.test(preOf().d) && Math.abs(preOf().k - 688) < 3, preOf());
     const lb = JSON.stringify(S.lastBf || null), k0 = totals(P).t.k;
     $$('[data-a=edit][data-k=pre]').click();
     ok('练前能点开编辑', !!$$('#sheet .sheet') && /练前/.test($$('#sheet').textContent));

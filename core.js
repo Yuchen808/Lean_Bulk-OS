@@ -134,14 +134,14 @@ const descItems=items=>items.map(it=>{const F=food(it);return `${F.n} ${fmtAmt(F
 function snackEntry(sn){const t=sumItems(sn.items);for(const x in t)t[x]=Math.round(t[x]*10)/10;return {n:sn.n,...t,snack:1,items:sn.items.map(x=>x.slice())}}
 const MEAT_IDS=Object.keys(SRC),SIDE_IDS=['rice','tato','swp','veg','oil','egg'];
 const BF_PRESETS=[
-  {n:'yw香蕉奶昔',items:[['milk',300],['pb',20],['oat',70],['cx',15,{n:'奇亚籽',p:16.5,c:42,f:30.7,k:486,fib:34,ca:631,mg:335,zn:4.6,est:1}],['ban',1]]},
+  {n:'yw香蕉奶昔',items:[['milk',350],['oat',75],['cx',15,{n:'奇亚籽',p:16.5,c:42,f:30.7,k:486,fib:34,ca:631,mg:335,zn:4.6,est:1}],['ban',1]]},
   {n:'燕麦蛋白',items:[['egg',1],['ew',250],['oat',60],['milk',200]]},
   {n:'3 全蛋',items:[['egg',3],['oil',5]]},
   {n:'Sourdough + 香蕉 + 花生酱',items:[['sd',100],['ban',1],['pb',20]]}
 ];
-// 练前：默认香蕉 + 全麦吐司，可以按天改
+// 练前 / 早餐：默认都是 yw香蕉奶昔（2026-12-13 起不加花生酱：牛奶 350 + 燕麦 75 + 奇亚籽 15 + 香蕉 1），可以按天改
 const PRE_PRESETS=[
-  {n:'yw香蕉奶昔',items:[['milk',300],['pb',20],['oat',70],['cx',15,{n:'奇亚籽',p:16.5,c:42,f:30.7,k:486,fib:34,ca:631,mg:335,zn:4.6,est:1}],['ban',1]]},
+  {n:'yw香蕉奶昔',items:[['milk',350],['oat',75],['cx',15,{n:'奇亚籽',p:16.5,c:42,f:30.7,k:486,fib:34,ca:631,mg:335,zn:4.6,est:1}],['ban',1]]},
   {n:'香蕉 + 全麦吐司',items:[['ban',1],['wt',1]]},
   {n:'Sourdough + 香蕉 + 花生酱',items:[['sd',50],['ban',1],['pb',15]]}
 ];
@@ -168,7 +168,7 @@ const PLAN={
   // 2026-12-13 新增：第五天只打他说的三个弱项 —— 上胸、腿（股四为主）、肩臂
   // 没有哈克机，股四就用史密斯：脚往前站 + 脚跟垫高，膝盖过脚尖，全程不靠腰
   D5:{n:'全身 E · 弱项',ex:[
-    ['d5a','上斜哑铃卧推',6,8,2,4],['d5b','史密斯深蹲（脚前伸 + 垫脚跟）',8,10,2.5,4],['d5d','俯卧绳索腿弯举',10,12,1.25,3],
+    ['d5a','上斜哑铃卧推',6,8,2,4],['d3c','哑铃箭步蹲',8,10,2,4],['d5d','俯卧绳索腿弯举',10,12,1.25,3],
     ['d3f','单臂绳索侧平举',12,15,1.25,3],['d2e','腿举机提踵',12,15,5,3],
     ['d4e','直杆三头下压',10,12,2.5,2,'A1'],['d5c','站姿 EZ 杆弯举',10,12,2.5,2,'A2']]}
 };
@@ -179,7 +179,8 @@ const ALT={
   d2h:[['d2d','绳索 EZ 杆弯举',10,12,2.5],['d2d_uc','单臂绳索弯举',10,12,1.25],['d2d_db','哑铃弯举',10,12,1]],
   d1a:[['d1f','器械推胸',8,10,5]],
   d4f:[['d4c','早安式',10,12,2]],
-  d5b:[['d5b_le','坐姿腿屈伸',10,12,5],['d2e_lp','腿举（窄站距 / 脚踩低）',8,12,5]],
+  // 2026-12-13：D5 第二个从史密斯深蹲改成箭步蹲（他说的）；箭步蹲和 D3 共用 d3c，进度连着算。深蹲留作替换
+  d3c:[['d5b','史密斯深蹲（脚前伸 + 垫脚跟）',8,10,2.5],['d5b_le','坐姿腿屈伸',10,12,5]],  // 不放 d2e_lp：它是 D2 的主项，最近一直在练，会把这个位置默认顶成腿举（12/13 D5 就是这样）
   // 2026-12-13：健身房没有卧姿腿弯举机。俯卧在凳子上 + 脚踝带 + 低位滑轮，复刻同一个动作
   d5d:[['d5d_sc','坐姿腿弯举',10,12,5],['d4c','早安式',10,12,2]]
 };
@@ -250,7 +251,7 @@ const food=it=>it[2]?Object.assign({unit:'g',step:10},it[2]):FOOD[it[0]];
 const fmtAmt=(F,a)=>{const v=+(+a).toFixed(1);return F.unit==='g'||F.unit==='ml'?`${v}${F.unit}`:`${v} ${F.unit}`};
 const NAME={pre:'练前',bfast:'早餐',lunch:'午餐',dinner:'晚餐'},TIME={pre:'05:40',bfast:'07:30',lunch:'12:30',dinner:'19:00'};
 function defMain(D,k){const m=D.meals[k];return [[m.src,m.g!=null?m.g:SRC[m.src][D.tpl]],['rice',220],['veg',200],['oil',10]]}
-function getItems(D,k){if(k==='pre')return D.pre||PRE_PRESETS[1].items;if(k==='bfast')return D.bf||S.lastBf||BF_PRESETS[1].items;return D.meals[k].items||defMain(D,k)}
+function getItems(D,k){if(k==='pre')return D.pre||PRE_PRESETS[0].items;if(k==='bfast')return D.bf||S.lastBf||BF_PRESETS[0].items;return D.meals[k].items||defMain(D,k)}
 function meal(D,k){
   const items=getItems(D,k),t=ZERO();
   for(const it of items){const F=food(it),a=it[1];if(!F)continue;const g=a*(F.per||1);for(const x in t)t[x]+=(F[x]||0)*g/100}
