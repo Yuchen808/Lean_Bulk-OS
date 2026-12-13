@@ -209,7 +209,7 @@ const OLD=[['杠铃深蹲',71.3,6],['卧推',61.3,9],['硬拉',81.3,8]];
 /* ---------- 跑步：Ranelagh Half 21 周（2026-12-14 周一起，2027-05-09 周日比赛） ----------
    2026-12-13 改：周四（不练力量）一律改 4×4；原来周四的稳跑 / 目标配速挪进周日长跑的后半段。
    减量周（4、8、12、18）和赛前（20）周四减成 3×4 / 2×4；测试周（14）和比赛周（21）周四照原计划轻松跑。
-   一周三跑：[周二（练 D2 之后）, 周四, 周日]。'N×4' = 间歇，其余按文字。 */
+   一周三跑：[周一, 周四, 周日]（12/13 改：周二是健身日）。'N×4' = 间歇，其余按文字。 */
 const RUN_FROM='2026-12-14',RUN_RACE='2027-05-09';
 const RUN_WEEKS=[
   ['25 分钟轻松','4×4','35 分钟轻松'],
@@ -235,9 +235,9 @@ const RUN_WEEKS=[
   ['25 分钟轻松','20 分钟轻松（腿累可省掉）','08:30 Ranelagh Half · 21.1 km']
 ];
 const RUN_PHASE=[[1,'打底'],[6,'延长周末那一跑'],[11,'半马专项与 10 km 检查'],[17,'最长跑、减量、比赛']];
-const RUN_SLOT={2:0,4:1,0:2};
+const RUN_SLOT={1:0,4:1,0:2};
 const INT_TXT=n=>`热身 10 分钟 → ${n} 次 × 4 分钟快跑（85–95% 最大心率）/ 中间 3 分钟慢跑 → 放松 5 分钟`;
-// 某一天的计划跑：{w 第几周, i 0 周二 / 1 周四 / 2 周日, t 文字, kind easy|int|long|test|race, reps 间歇次数}；那天没跑步就 null
+// 某一天的计划跑：{w 第几周, i 0 周一 / 1 周四 / 2 周日, t 文字, kind easy|int|long|test|race, reps 间歇次数}；那天没跑步就 null
 function runPlan(s){
   const k=Math.round((parse(s)-parse(RUN_FROM))/864e5);if(k<0)return null;
   const w=Math.floor(k/7);if(w>=RUN_WEEKS.length)return null;

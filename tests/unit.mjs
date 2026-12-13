@@ -139,8 +139,9 @@ ok('合并结果再合并不变', K.deq(m(B, M1, M1), M1));
   ok('计划 21 周、每周三跑', R.RUN_WEEKS.length === 21 && R.RUN_WEEKS.every(w => w.length === 3), R.RUN_WEEKS.length);
   const p1 = R.runPlan('2026-12-17');
   ok('第 1 周周四是 4×4 间歇', p1 && p1.w === 1 && p1.kind === 'int' && p1.reps === 4, p1);
-  ok('周一、周三、周五、周六没有跑', ['2026-12-14', '2026-12-16', '2026-12-18', '2026-12-19'].every(d => R.runPlan(d) === null));
+  ok('周二、周三、周五、周六没有跑', ['2026-12-15', '2026-12-16', '2026-12-18', '2026-12-19'].every(d => R.runPlan(d) === null));
   ok('开始前没有计划', R.runPlan('2026-12-13') === null);
+  ok('第 1 周周一是轻松跑', R.runPlan('2026-12-14') && R.runPlan('2026-12-14').kind === 'easy');
   ok('第 1 周周日是长跑', R.runPlan('2026-12-20').kind === 'long');
   ok('减量周周四是 3×4', R.runPlan('2027-01-07').reps === 3, R.runPlan('2027-01-07'));
   // 英国 3 月底换夏令时，日期计算不能差一天

@@ -23,6 +23,8 @@
   --rule:rgba(255,255,255,.08);--rule2:rgba(255,255,255,.16);--accent:#ff3b30;--fill:#eaeaea;--onfill:#0b0b0b;--done:#eaeaea;--ok:#34c759;--okbg:rgba(52,199,89,.12);}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button,[role=button]{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 html,body{margin:0;background:var(--paper);color:var(--ink)}
 body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;
   padding:calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 84px);max-width:520px;margin:0 auto}
@@ -128,9 +130,13 @@ svg text{fill:var(--muted);font-size:10px}
 .rn .ok{color:var(--ok);font-size:13px}.rn .soft{color:var(--soft);font-size:13px}
 .rn .now{font-size:12px;font-weight:600;color:var(--accent)}
 .rn.t .rd b{color:var(--accent)}
-.ib{display:flex;align-items:flex-end;gap:2px;height:14px;margin-top:8px}
+.ib{display:flex;gap:2px;height:6px;margin-top:10px}
 .ib i{display:block;border-radius:2px}
-.ib .hi{height:14px;background:var(--ink)}.ib .lo{height:5px;background:var(--rule2)}
+.ib i{min-width:0;flex-basis:0}.ib .hi{background:var(--ink)}.ib .lo{background:var(--rule2)}
+.rlist{min-height:15.5em}
+.wh{display:flex;align-items:center;justify-content:space-between;gap:12px;height:28px;margin-top:10px;white-space:nowrap}
+.whl{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wh .ghost{flex:none;margin:-8px -8px -8px 0;padding:8px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .g2>div+div{border-left:1px solid var(--rule);padding-left:16px}
 .rl{display:grid;grid-template-columns:auto auto 1fr auto auto;column-gap:14px;font-size:13.5px;margin-top:6px}
@@ -142,7 +148,7 @@ svg text{fill:var(--muted);font-size:10px}
 .how>div{margin-top:6px}
 .swap .rn{animation:rnin 200ms cubic-bezier(.23,1,.32,1) both}
 .swap .rn:nth-child(2){animation-delay:30ms}.swap .rn:nth-child(3){animation-delay:60ms}
-@keyframes rnin{from{opacity:0;transform:translateY(4px)}}
+@keyframes rnin{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.swap .rn{animation:rnfade 150ms ease both}.wk button{transition:none}@keyframes rnfade{from{opacity:0}}}
 </style>
 </head>
@@ -551,7 +557,7 @@ function runRow(s,today,M){
   const p=runPlan(s);if(!p)return'';const done=runsOn(s),d=parse(s),P=runParts(p),isT=s===today;
   const st=done.length?`<span class="ok num">${done.map(r=>r.km?`${r.km} km`:`${r.min} 分钟`).join(' / ')}</span>`
     :s<today?'<span class="soft">没记</span>':isT?'<span class="now">今天</span>':'';
-  const sub=p.kind==='int'?`${intBar(p.reps)}<div class="sub num" style="margin-top:6px">快 4 分钟 · 慢 3 分钟${M?` · 快跑段 ${Math.round(M*.85)}–${Math.round(M*.95)} bpm`:''}</div>`
+  const sub=p.kind==='int'?`${intBar(p.reps)}<div class="sub num" style="margin-top:6px">热身 10 · 快 4 · 慢 3 · 放松 5 分钟${M?` · 快跑段 ${Math.round(M*.85)}–${Math.round(M*.95)} bpm`:''}</div>`
     :P.n?`<div class="sub" style="margin-top:2px">${P.n}</div>`:'';
   const dn=done.length?`<div class="sub num" style="margin-top:4px">${done.map(runSum).join(' / ')}</div>`:'';
   return `<div class="rn${isT?' t':''}${done.length?' d':''}"><div class="rd"><b>周${WD[d.getDay()]}</b><span class="num">${s.slice(5).replace('-','/')}</span></div>
@@ -568,9 +574,9 @@ function vRun(){
   const mx=Math.max(...RUN_WEEKS.map((_,i)=>weekMin(i)));
   h+=`<div class="card"><div class="wk" role="tablist" aria-label="21 周计划">${RUN_WEEKS.map((_,i)=>{const n=i+1,ph=RUN_PHASE.some(p=>p[0]===n&&n>1);
       return `<button data-a="rw" data-v="${n}" aria-label="第 ${n} 周" class="${n===w?'on':''}${n<cw?' past':''}${n===cw?' cur':''}${n===RUN_WEEKS.length?' race':''}" style="${ph?'margin-left:5px;':''}"><i style="height:${Math.round(18+30*weekMin(i)/mx)}px"></i></button>`}).join('')}</div>
-    <div class="row between" style="margin-top:10px"><div><span class="mid num" style="font-size:17px">第 ${w} / 21 周</span> <span class="sub">${runPhase(w)}</span></div>
+    <div class="wh"><div class="whl"><span class="mid num" style="font-size:17px">第 ${w} / 21 周</span> <span class="sub">${runPhase(w)}</span></div>
     ${w!==cw?`<button class="ghost" data-a="rw" data-v="${cw}">回到本周</button>`:`<span class="sub num">${m0.slice(5).replace('-','/')} – ${addD(m0,6).slice(5).replace('-','/')}</span>`}</div>
-    <div class="${RWSWAP?'swap':''}">${[1,3,6].map(k=>runRow(addD(m0,k),today,M)).join('')}</div></div>`;
+    <div class="rlist${RWSWAP?' swap':''}">${[0,3,6].map(k=>runRow(addD(m0,k),today,M)).join('')}</div></div>`;
   RWSWAP=false;
   // 进步：两个数，有数据才画线
   const ints=(S.runs||[]).filter(r=>r.kind==='int'&&repAvg(r)),sp=ints.filter(r=>repAvg(r).kmh).map(r=>[r.date,repAvg(r).kmh]);
@@ -875,9 +881,9 @@ function snackSheet(){
 
 /* ---------- 交互 ---------- */
 document.addEventListener('click',e=>{
-  const nb=e.target.closest('nav button');if(nb){TAB=nb.dataset.tab;render();scrollTo(0,0);return}
+  const nb=e.target.closest('nav button');if(nb){TAB=nb.dataset.tab;$('#app').style.minHeight='';render();scrollTo(0,0);return}
   if(e.target.closest('[data-a="gorun"]')){TAB='run';render();scrollTo(0,0);return}
-  {const b=e.target.closest('[data-a="rw"]');if(b){const n=+b.dataset.v;RWSWAP=n!==(RW||0);RW=n;render();return}}
+  {const b=e.target.closest('[data-a="rw"]');if(b){const n=+b.dataset.v;RWSWAP=n!==(RW||0);RW=n;const h=$('#app').offsetHeight;render();$('#app').style.minHeight=Math.max(h,$('#app').offsetHeight)+'px';return}}
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,D=day(VIEW);
   // 点在弹层内容上（不是按钮）时，不要当成点背景关闭
