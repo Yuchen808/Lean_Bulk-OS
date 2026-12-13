@@ -110,6 +110,40 @@ svg text{fill:var(--muted);font-size:10px}
 .list .r{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--rule)}
 .list .r:first-child{border-top:0}
 .foot{font-size:12px;color:var(--soft);margin-top:18px;text-align:center}
+/* 跑步页（2026-12-13 重做） */
+.wk{display:flex;align-items:flex-end;gap:2px;height:52px}
+.wk button{flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:3px;display:flex;align-items:flex-end;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+.wk button:active{transform:scale(.9)}
+.wk i{display:block;width:100%;border-radius:2px;background:var(--rule2);transition:background-color 150ms ease}
+.wk .past i{background:var(--soft)}
+.wk .race i{background:var(--accent);opacity:.55}
+.wk .on i{background:var(--ink);opacity:1}
+.wk .cur{position:relative}
+.wk .cur::after{content:"";position:absolute;left:50%;bottom:-7px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:var(--accent)}
+.rn{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--rule)}
+.rn:first-child{margin-top:8px}
+.rd{flex:0 0 40px;display:flex;flex-direction:column;font-size:13px;line-height:1.3}
+.rd span{color:var(--muted);font-size:12px}
+.rb{flex:1;min-width:0}
+.rn .ok{color:var(--ok);font-size:13px}.rn .soft{color:var(--soft);font-size:13px}
+.rn .now{font-size:12px;font-weight:600;color:var(--accent)}
+.rn.t .rd b{color:var(--accent)}
+.ib{display:flex;align-items:flex-end;gap:2px;height:14px;margin-top:8px}
+.ib i{display:block;border-radius:2px}
+.ib .hi{height:14px;background:var(--ink)}.ib .lo{height:5px;background:var(--rule2)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g2>div+div{border-left:1px solid var(--rule);padding-left:16px}
+.rl{display:grid;grid-template-columns:auto auto 1fr auto auto;column-gap:14px;font-size:13.5px;margin-top:6px}
+.rl>span{padding:7px 0;border-top:1px solid var(--rule);white-space:nowrap}
+.rl>span:nth-child(-n+5){border-top:0}
+.rl>span:nth-child(5n),.rl>span:nth-child(5n-1){text-align:right}
+.how{margin-top:10px}.how summary{cursor:pointer;list-style:none}.how summary::-webkit-details-marker{display:none}
+.how summary::after{content:" ›"}.how[open] summary::after{content:" ⌄"}
+.how>div{margin-top:6px}
+.swap .rn{animation:rnin 200ms cubic-bezier(.23,1,.32,1) both}
+.swap .rn:nth-child(2){animation-delay:30ms}.swap .rn:nth-child(3){animation-delay:60ms}
+@keyframes rnin{from{opacity:0;transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){.swap .rn{animation:rnfade 150ms ease both}.wk button{transition:none}@keyframes rnfade{from{opacity:0}}}
 </style>
 </head>
 <body>
@@ -288,7 +322,7 @@ const STRONG_MAP={
   'Lying Leg Curl (Machine)':'d5d_sc','Seated Leg Curl (Machine)':'d5d_sc','Leg Curl (Cable)':'d5d',
   'Triceps Extension (Cable - Single Arm)':'d1h','Single Arm Triceps Extension (Cable)':'d1h','Triceps Kickback (Cable)':'d1h','Overhead Triceps Extension (Cable - Single Arm)':'d1h',
   'Incline Bench Press (Dumbbell)':'d5a','EZ Bar Curl':'d5c','Bicep Curl (EZ Bar)':'d5c','Bicep Curl (Barbell)':'d5c','Leg Extension (Machine)':'d5b_le',
-  'Bench Press (Dumbbell)':'d1a','Lat Pulldown (Machine)':'d1b','Lat Pulldown (Cable)':'d1b',
+  'Bench Press (Dumbbell)':'d1a','Lat Pulldown (Machine)':'d1b','Lat Pulldown (Cable)':'d1b','Single Arm Lat Pulldown':'d1k','Single Arm Lat Pulldown (Cable)':'d1k','Lat Pulldown - Single Arm (Cable)':'d1k',
   'Squat (Smith Machine)':'d1c','Lateral Raise (Dumbbell)':'d1d','Triceps Extension (Cable)':'d1h',
   'Incline Bench Press (Smith Machine)':'d2a','Bent Over One Arm Row (Dumbbell)':'d2b',
   'Seated Wide-Grip Row (Cable)':'d2b_scr','Seated Row (Cable)':'d2b_scr',
@@ -496,41 +530,57 @@ const runsOn=s=>(S.runs||[]).filter(x=>x.date===s);
 const runSum=r=>`${r.min} 分钟${r.km?` · ${r.km} km · ${paceStr(r.min,r.km)}/km`:''}${r.hr?` · 平均 ${r.hr} bpm`:''}`;
 const repAvg=r=>{const a=(r.reps||[]).filter(x=>x.hr);if(!a.length)return null;const km=a.every(x=>x.km)?a.reduce((s,x)=>s+x.km,0):null;
   return {hr:Math.round(a.reduce((s,x)=>s+x.hr,0)/a.length),kmh:km?km/(a.length*4/60):null,pace:km?paceStr(a.length*4,km):''}};
-function runCell(s,today){
-  const p=runPlan(s),done=runsOn(s),d=parse(s);if(!p)return'';
-  const past=s<today,isT=s===today;
-  const st=done.length?`<span style="color:var(--ok)">✓</span> <span class="sub num">${done.map(runSum).join(' / ')}</span>`:past?'<span class="sub">没记</span>':isT?'<span class="pill">今天</span>':'';
-  return `<div class="r" style="display:block;padding:9px 0"><div class="row between"><span><b>周${WD[d.getDay()]}</b> <span class="sub num">${s.slice(5)}</span></span>${st}</div>
-    <div style="margin-top:3px">${p.kind==='int'?`<b>${p.t} 间歇</b>`:p.t}</div>
-    ${p.kind==='int'?`<div class="sub" style="margin-top:2px">${INT_TXT(p.reps)}</div>`:''}</div>`;
+// 2026-12-13 重做（他说「太蠢了」）：一屏只回答三件事 —— 离比赛多远、这周跑什么、有没有在进步。
+// 说明文字全部拿掉，换成能看的东西：21 周条（点一周看那周）、间歇的时间条、两个进步数字。
+let RW=null,RWSWAP=false;
+const intMin=n=>10+n*4+(n-1)*3+5;
+// 计划文字拆成：主标题 / 时长 / 备注
+function runParts(p){
+  if(p.kind==='int')return {k:`${p.reps}×4 间歇`,m:`约 ${intMin(p.reps)} 分钟`,n:''};
+  if(p.kind==='race')return {k:'比赛',m:'21.1 km',n:'08:30 发枪'};
+  if(p.kind==='test')return {k:'10 km 测试',m:'',n:'没状态就轻松跑 60–75 分钟'};
+  const m=p.t.match(/^([\d–]+ 分钟)(.*)$/)||[0,p.t,''];
+  const n=m[2].replace(/^轻松/,'').replace(/^[，,]\s*/,'').replace(/^（(.*)）$/,'$1').trim();
+  return {k:p.kind==='long'?'长跑':'轻松跑',m:m[1],n};
+}
+const weekMin=i=>RUN_WEEKS[i].reduce((s,t,j)=>{const x=t.match(/^(\d)×4$/);if(x)return s+intMin(+x[1]);if(/Ranelagh/.test(t))return s+115;
+  const ns=(t.match(/\d+(?=\s*分钟)|\d+(?=–)/g)||[]).map(Number);return s+(ns.length?Math.max(...ns):60)},0);
+// 间歇的时间条：宽度按分钟，快跑段高、慢跑段低
+const intBar=n=>{let b=`<i style="flex:10" class="lo"></i>`;for(let k=0;k<n;k++)b+=`<i style="flex:4" class="hi"></i>`+(k<n-1?`<i style="flex:3" class="lo"></i>`:'');return `<div class="ib">${b}<i style="flex:5" class="lo"></i></div>`};
+function runRow(s,today,M){
+  const p=runPlan(s);if(!p)return'';const done=runsOn(s),d=parse(s),P=runParts(p),isT=s===today;
+  const st=done.length?`<span class="ok num">${done.map(r=>r.km?`${r.km} km`:`${r.min} 分钟`).join(' / ')}</span>`
+    :s<today?'<span class="soft">没记</span>':isT?'<span class="now">今天</span>':'';
+  const sub=p.kind==='int'?`${intBar(p.reps)}<div class="sub num" style="margin-top:6px">快 4 分钟 · 慢 3 分钟${M?` · 快跑段 ${Math.round(M*.85)}–${Math.round(M*.95)} bpm`:''}</div>`
+    :P.n?`<div class="sub" style="margin-top:2px">${P.n}</div>`:'';
+  const dn=done.length?`<div class="sub num" style="margin-top:4px">${done.map(runSum).join(' / ')}</div>`:'';
+  return `<div class="rn${isT?' t':''}${done.length?' d':''}"><div class="rd"><b>周${WD[d.getDay()]}</b><span class="num">${s.slice(5).replace('-','/')}</span></div>
+    <div class="rb"><div class="row between"><span><b>${P.k}</b>${P.m?` <span class="sub num">${P.m}</span>`:''}</span>${st}</div>${sub}${dn}</div></div>`;
 }
 function vRun(){
   const today=TODAY(),M=S.settings.hrmax||Math.max(0,...(S.runs||[]).map(r=>r.hrMax||0))||null;
   const left=Math.round((parse(RUN_RACE)-parse(today))/864e5);
-  let h=`<h1>跑步</h1><div class="date">Ranelagh Half · 2027 年 5 月 9 日${left>=0?` · 还有 ${left} 天`:''}</div>`;
-  // 本周（还没开始就显示第一周）
-  const m0=today<RUN_FROM?RUN_FROM:monday(today),slots=[1,3,6].map(k=>addD(m0,k)),wp=runPlan(slots[0]);
-  if(wp)h+=`<div class="card list"><div class="row between" style="margin-bottom:2px"><div class="lbl">第 ${wp.w} 周 / 21 · ${runPhase(wp.w)}</div><div class="sub num">${m0.slice(5)} 起</div></div>
-    ${slots.map(s=>runCell(s,today)).join('')}
-    <div class="sub" style="margin-top:8px">周二在 D2 之后轻松跑；周四不练力量，跑 4×4；周日长跑。${M?`4×4 快跑段目标 ${Math.round(M*.85)}–${Math.round(M*.95)} bpm（最大心率 ${M}${S.settings.hrmax?'':'，按记录里最高的心率估，偏低'}）。`:'最大心率还没设：第一次 4×4 最后一段的峰值心率就很接近，记完我来设。'}</div></div>`;
-  // 4×4 进步：快跑段平均心率 + 速度（同样心率跑得更快 = 进步）
-  const ints=(S.runs||[]).filter(r=>r.kind==='int'&&repAvg(r));
-  const sp=ints.filter(r=>repAvg(r).kmh).map(r=>[r.date,repAvg(r).kmh]);
-  h+=`<div class="card"><div class="row between"><div class="lbl">4×4 · 快跑段速度 km/h</div><div class="sub num">${ints.length} 次</div></div>
-    ${ints.length?spark(sp)+`<div class="list" style="margin-top:6px">${ints.slice(-6).reverse().map(r=>{const a=repAvg(r);return `<div class="r num"><span>${r.date.slice(5)}</span><span>${a.pace?a.pace+'/km · ':''}${a.hr} bpm</span><span class="sub">${r.reps.map(x=>x.hr||'—').join(' · ')}</span></div>`}).join('')}</div>`:'<div class="sub" style="margin-top:6px">还没有 4×4 记录。每次看两个数：快跑段心率差不多时，速度在不在涨；速度一样时，心率在不在降。</div>'}</div>`;
-  // 有氧效率：轻松跑 / 长跑每次心跳跑多少米
+  const cw=today<RUN_FROM?1:Math.min(RUN_WEEKS.length,Math.floor(Math.round((parse(today)-parse(RUN_FROM))/864e5)/7)+1);
+  const w=RW||cw,m0=addD(RUN_FROM,7*(w-1));
+  let h=`<h1>跑步</h1><div class="date num">${left>0?`还有 ${left} 天`:left===0?'今天比赛':'跑完了'}</div>
+    <div class="sub" style="margin:-10px 0 14px">Ranelagh Half · 2027 年 5 月 9 日</div>`;
+  // 21 周条：高度 = 那周计划总分钟数；减量周自然矮一截，比赛周用红色
+  const mx=Math.max(...RUN_WEEKS.map((_,i)=>weekMin(i)));
+  h+=`<div class="card"><div class="wk" role="tablist" aria-label="21 周计划">${RUN_WEEKS.map((_,i)=>{const n=i+1,ph=RUN_PHASE.some(p=>p[0]===n&&n>1);
+      return `<button data-a="rw" data-v="${n}" aria-label="第 ${n} 周" class="${n===w?'on':''}${n<cw?' past':''}${n===cw?' cur':''}${n===RUN_WEEKS.length?' race':''}" style="${ph?'margin-left:5px;':''}"><i style="height:${Math.round(18+30*weekMin(i)/mx)}px"></i></button>`}).join('')}</div>
+    <div class="row between" style="margin-top:10px"><div><span class="mid num" style="font-size:17px">第 ${w} / 21 周</span> <span class="sub">${runPhase(w)}</span></div>
+    ${w!==cw?`<button class="ghost" data-a="rw" data-v="${cw}">回到本周</button>`:`<span class="sub num">${m0.slice(5).replace('-','/')} – ${addD(m0,6).slice(5).replace('-','/')}</span>`}</div>
+    <div class="${RWSWAP?'swap':''}">${[1,3,6].map(k=>runRow(addD(m0,k),today,M)).join('')}</div></div>`;
+  RWSWAP=false;
+  // 进步：两个数，有数据才画线
+  const ints=(S.runs||[]).filter(r=>r.kind==='int'&&repAvg(r)),sp=ints.filter(r=>repAvg(r).kmh).map(r=>[r.date,repAvg(r).kmh]);
   const ef=(S.runs||[]).filter(r=>(r.kind==='easy'||r.kind==='long')&&metersPerBeat(r)).map(r=>[r.date,metersPerBeat(r)]);
-  h+=`<div class="card"><div class="row between"><div class="lbl">有氧效率 · 米 / 心跳</div><div class="sub num">${ef.length?ef[ef.length-1][1].toFixed(2):''}</div></div>
-    ${ef.length?spark(ef,320,70,null,null,.05):'<div class="sub" style="margin-top:6px">轻松跑和长跑算：距离 ÷（平均心率 × 分钟）。Zone 2 练对了，这条线会慢慢往上走。</div>'}</div>`;
-  // 最近
+  const stat=(l,v,u,pts,rel)=>`<div><div class="lbl">${l}</div><div class="mid num" style="margin-top:4px">${v??'—'}<span class="sub"> ${v==null?'':u}</span></div>${pts.length>1?spark(pts,160,40,null,null,rel):''}</div>`;
+  h+=`<div class="card"><div class="g2">${stat('4×4 快跑段',sp.length?sp[sp.length-1][1].toFixed(1):null,'km/h',sp,0)}${stat('有氧效率',ef.length?ef[ef.length-1][1].toFixed(2):null,'米 / 心跳',ef,.05)}</div>
+    ${!ints.length&&!ef.length?'<div class="sub" style="margin-top:10px">跑完把 Polar 文件丢给我，这里就开始有数。</div>':''}
+    <details class="how"><summary class="sub">怎么看</summary><div class="sub">快跑段：心率差不多时，速度在涨就是进步。有氧效率：轻松跑每次心跳跑多少米，Zone 2 练对了会慢慢变大。${M?'':'最大心率还没设，第一次 4×4 后按峰值心率设。'}</div></details></div>`;
   const rec=(S.runs||[]).slice(-8).reverse();
-  if(rec.length)h+=`<div class="card list"><div class="lbl" style="margin-bottom:4px">最近</div>${rec.map(r=>`<div class="r"><span>${r.date.slice(5)} · ${RUN_KIND[r.kind]||r.kind}</span><span class="sub num">${runSum(r)}</span></div>`).join('')}</div>`;
-  // 全部 21 周
-  const cw=today<RUN_FROM?0:(runPlan(addD(monday(today),1))||{}).w;
-  let all='';for(let i=0;i<RUN_WEEKS.length;i++){const ph=RUN_PHASE.find(p=>p[0]===i+1);if(ph)all+=`<div class="lbl" style="margin:12px 0 2px">第 ${ph[0]} 周起 · ${ph[1]}</div>`;
-    const [a,b,c]=RUN_WEEKS[i];all+=`<div class="r" style="display:block;padding:7px 0;${i+1===cw?'font-weight:650':''}"><div class="row between"><span>第 ${i+1} 周${i+1===cw?' · 本周':''}</span><span class="sub num">${addD(RUN_FROM,7*i).slice(5)}</span></div>
-      <div class="sub" style="margin-top:2px">二 ${a} · 四 ${/^\d×4$/.test(b)?b+' 间歇':b} · 日 ${c}</div></div>`}
-  h+=`<details class="card list"><summary class="lbl" style="cursor:pointer">全部 21 周计划</summary>${all}</details>`;
+  if(rec.length)h+=`<div class="card"><div class="lbl">最近</div><div class="rl">${rec.map(r=>`<span class="num">${r.date.slice(5).replace('-','/')}</span><span>${RUN_KIND[r.kind]||r.kind}</span><span class="num">${r.km?r.km+' km':r.min+' 分钟'}</span><span class="sub num">${r.km?paceStr(r.min,r.km):''}</span><span class="sub num">${r.hr||''}</span>`).join('')}</div></div>`;
   return h;
 }
 
@@ -827,6 +877,7 @@ function snackSheet(){
 document.addEventListener('click',e=>{
   const nb=e.target.closest('nav button');if(nb){TAB=nb.dataset.tab;render();scrollTo(0,0);return}
   if(e.target.closest('[data-a="gorun"]')){TAB='run';render();scrollTo(0,0);return}
+  {const b=e.target.closest('[data-a="rw"]');if(b){const n=+b.dataset.v;RWSWAP=n!==(RW||0);RW=n;render();return}}
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,D=day(VIEW);
   // 点在弹层内容上（不是按钮）时，不要当成点背景关闭

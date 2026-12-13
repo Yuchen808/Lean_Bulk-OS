@@ -414,7 +414,7 @@ if (want('tool') && !LIVE) {
     // 手机：跑步页、今天页都能画出来
     await sync(A);
     const view = await ev(A, () => { TAB = 'run'; render(); const t = document.querySelector('#app').innerText; VIEW = '2026-12-17'; TAB = 'today'; render(); const t2 = document.querySelector('#app').innerText; return { t, t2, n: (S.runs || []).length } });
-    ok('手机跑步页：拉到跑步记录、画出 4×4 和计划', view.n >= 3 && /4×4/.test(view.t) && /全部 21 周计划/.test(view.t) && /快跑段/.test(view.t), view.t.slice(0, 400));
+    ok('手机跑步页：拉到跑步记录、画出 4×4 和计划', view.n >= 3 && /4×4/.test(view.t) && /第 \d+ \/ 21 周/.test(view.t) && /快跑段/.test(view.t), view.t.slice(0, 400));
     ok('手机今天页：周四显示 4×4 卡片和已记', /4×4 间歇/.test(view.t2) && /已记/.test(view.t2), view.t2.slice(0, 300));
     // 2026-12-13：五天课表后，训练页 D1–D5 切换按钮被挤出屏幕。每个页面在 375 宽下都不能有东西超出右边
     await A.page.setViewportSize({ width: 375, height: 812 });
