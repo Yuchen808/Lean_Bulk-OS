@@ -315,14 +315,14 @@ function verdict(ref){
 }
 const e1rm=(w,r)=>w*(1+r/30);
 function lastSet(id,before){for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sessions[i];if(before&&ss.date>=before)continue;const x=ss.sets[id];if(x)return x}return null}
-function lastUsed(ids,before){for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sessions[i];if(ss.date<PLAN_FROM)break;if(before&&ss.date>=before)continue;for(const id of ids)if(ss.sets[id])return id}return null}
+function lastUsed(ids,before,since){since=since&&since>PLAN_FROM?since:PLAN_FROM;for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sessions[i];if(ss.date<since)break;if(before&&ss.date>=before)continue;for(const id of ids)if(ss.sets[id])return id}return null}
 function nextDay(before){for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sessions[i];if(before&&ss.date>=before)continue;if(PLAN[ss.day])return'D'+(+ss.day[1]%Object.keys(PLAN).length+1)}return'D1'}
 // Strong 动作名 → 这里的动作；没对上的按 Strong 原名单独记
 const STRONG_MAP={
   'Lying Leg Curl (Machine)':'d5d_sc','Seated Leg Curl (Machine)':'d5d_sc','Leg Curl (Cable)':'d5d',
   'Triceps Extension (Cable - Single Arm)':'d1h','Single Arm Triceps Extension (Cable)':'d1h','Triceps Kickback (Cable)':'d1h','Overhead Triceps Extension (Cable - Single Arm)':'d1h',
   'Incline Bench Press (Dumbbell)':'d5a','EZ Bar Curl':'d5c','Bicep Curl (EZ Bar)':'d5c','Bicep Curl (Barbell)':'d5c','Leg Extension (Machine)':'d5b_le',
-  'Bench Press (Dumbbell)':'d1a','Lat Pulldown (Machine)':'d1b','Lat Pulldown (Cable)':'d1b','Single Arm Lat Pulldown':'d1k','Single Arm Lat Pulldown (Cable)':'d1k','Lat Pulldown - Single Arm (Cable)':'d1k',
+  'Bench Press (Dumbbell)':'d1a','Lat Pulldown (Machine)':'d1b','Lat Pulldown (Cable)':'d1b','Skullcrusher (EZ Bar)':'d2g_ez','Skull Crusher (EZ Bar)':'d2g_ez','Reverse Grip Skullcrusher (EZ Bar)':'d2g_ez','Single Arm Lat Pulldown':'d1k','Single Arm Lat Pulldown (Cable)':'d1k','Lat Pulldown - Single Arm (Cable)':'d1k',
   'Squat (Smith Machine)':'d1c','Lateral Raise (Dumbbell)':'d1d','Triceps Extension (Cable)':'d1h',
   'Incline Bench Press (Smith Machine)':'d2a','Bent Over One Arm Row (Dumbbell)':'d2b',
   'Seated Wide-Grip Row (Cable)':'d2b_scr','Seated Row (Cable)':'d2b_scr',
@@ -489,7 +489,7 @@ function vTrain(){
     const shown=new Set();
     for(const base of P.ex){
       const opts=[base,...(ALT[base[0]]||[])];
-      const [id,n,lo,hi,step]=opts.find(o=>savedSets[o[0]])||opts.find(o=>o[0]===OVR[base[0]])||opts.find(o=>o[0]===lastUsed(opts.map(x=>x[0]),VIEW))||opts.find(o=>o[0]===alt[base[0]])||base;shown.add(id);
+      const [id,n,lo,hi,step]=opts.find(o=>savedSets[o[0]])||opts.find(o=>o[0]===OVR[base[0]])||opts.find(o=>o[0]===lastUsed(opts.map(x=>x[0]),VIEW,SLOT_SINCE[base[0]]))||opts.find(o=>o[0]===alt[base[0]])||base;shown.add(id);
       const uni=UNI.has(id),last=lastSet(id,VIEW),rec=savedSets[id];
       const lr=last?Math.min(last.r,last.rR!=null?last.rR:last.r):0;
       const nw=w=>last?(lr>=hi?+(w+step).toFixed(2):w):0;

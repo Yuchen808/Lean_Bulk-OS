@@ -55,7 +55,7 @@
     // 7a. 2026-11-23 新课表：默认动作是新版的，不被旧记录带回去
     OVR = {}; S.settings.alt = {}; // 清掉第 2 步手选的动作
     const idsOf = d => { go('train', '2026-11-24'); if (!day('2026-11-24').train) $$('[data-a=trset][data-v="1"]').click(); $$('[data-a=td][data-v=' + d + ']').click(); return [...document.querySelectorAll('[data-a=exok]')].map(b => b.dataset.id).join(); };
-    for (const d of ['D1', 'D2', 'D3', 'D4']) { const g = idsOf(d), w = PLAN[d].ex.map(e => e[0]).join(); ok(d + ' 默认显示新课表', g === w, [g, w]); }
+    for (const d of ['D1', 'D2', 'D3', 'D4']) { const g = idsOf(d), sv = sess('2026-11-24'), w = PLAN[d].ex.map(e => { const o = [e[0], ...(ALT[e[0]] || []).map(a => a[0])]; return (sv && sv.day === d && o.find(x => sv.sets[x])) || e[0] }).join(); ok(d + ' 默认显示新课表', g === w, [g, w]); }
     ok('11/22 器械推胸归到 d1f', sess('2026-11-22').sets.d1f && sess('2026-11-22').sets.d1f.w === 43, Object.keys(sess('2026-11-22').sets));
     ok('11/24 轮到 D2', nextDay('2026-11-24') === 'D2', nextDay('2026-11-24'));
     ok('没有重复 id', new Set(ALL_EX.map(e => e[0])).size === ALL_EX.length);
