@@ -15,6 +15,7 @@
 //   node tools/lb.mjs run 2026-12-17 --file run.csv --id 1217-run      跑步：读 Polar CSV / TCX / GPX，按那天的计划判断类型（4×4 自动找 4 段快跑）
 //   node tools/lb.mjs run 2026-12-17 '{"min":43,"km":7.2,"hr":158,"hrMax":184}' --id 1217-run   没有文件（只有截图）就直接写数字；--kind easy|int|long|test|race 覆盖类型，--note 备注
 //   node tools/lb.mjs rmrun 2026-12-17 1217-run
+//   node tools/lb.mjs renex 2026-12-11 'sx:Bulgarian Split Squat' d3h   （课表换动作后把旧记录挪到新 id）
 //   node tools/lb.mjs hrmax 192                               设最大心率（算 4×4 区间和心率区间用）
 //   node tools/lb.mjs backup backups/                        存一份云端快照
 //   node tools/lb.mjs audit backups/data_cloud_x.json        和备份逐天对比：有任何一天比备份少就报出来（退出码 1）
@@ -185,6 +186,10 @@ switch (cmd) {
     await write(`记入 ${d} 跑步 ${kind}`, doc => { const i = doc.runs.findIndex(x => x.id === rec.id); if (i >= 0) doc.runs[i] = rec; else doc.runs.push(rec); return fmtDay(doc, d) });
     break }
   case 'rmrun': { const [d, id] = rest; await write(`删掉 ${d} 跑步 ${id}`, doc => { const n = doc.runs.length; doc.runs = doc.runs.filter(x => !(x.date === d && (x.id === id || x.id === 'agent:' + id))); if (doc.runs.length === n) die('这天没有 id 为 ' + id + ' 的跑步'); return fmtDay(doc, d) }); break }
+  // 换动作 id（课表改名后把旧记录挪过去，进度接着算）：renex DATE 旧id 新id
+  case 'renex': { const [d, a, b] = rest; if (!d || !a || !b) die('用法：renex DATE 旧id 新id');
+    await write(`${d} 训练 ${a} → ${b}`, doc => { let n = 0; for (const s of doc.sessions) if (s.date === d && s.sets[a]) { if (s.sets[b]) die(d + ' 已经有 ' + b); s.sets[b] = s.sets[a]; delete s.sets[a]; n++ }
+      if (!n) die(d + ' 没有 ' + a); return fmtDay(doc, d) }); break }
   case 'hrmax': { const v = Number(rest[0]); if (!(v > 120 && v < 230)) die('最大心率不对：' + rest[0]); await write(`最大心率 = ${v}`, doc => { doc.settings.hrmax = v; return '最大心率 ' + v }); break }
   case 'backup': { const dir = rest[0] || path.join(here, '..', 'backups'); fs.mkdirSync(dir, { recursive: true }); const { doc, sha } = await get();
     const f = path.join(dir, 'data_cloud_' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 13) + '.json'); fs.writeFileSync(f, JSON.stringify(doc, null, 1)); console.log('已存 ' + f + '（sha ' + sha + '，' + Object.keys(doc.days).length + ' 天）'); break }
