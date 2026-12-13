@@ -319,7 +319,7 @@ function lastUsed(ids,before,since){since=since&&since>PLAN_FROM?since:PLAN_FROM
 function nextDay(before){for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sessions[i];if(before&&ss.date>=before)continue;if(PLAN[ss.day])return'D'+(+ss.day[1]%Object.keys(PLAN).length+1)}return'D1'}
 // Strong 动作名 → 这里的动作；没对上的按 Strong 原名单独记
 const STRONG_MAP={
-  'Lying Leg Curl (Machine)':'d5d_sc','Seated Leg Curl (Machine)':'d5d_sc','Leg Curl (Cable)':'d5d',
+  'Lying Leg Curl (Machine)':'d5d_sc','Seated Leg Curl (Machine)':'d5d_sc','Leg Curl (Cable)':'dlc',
   'Triceps Extension (Cable - Single Arm)':'d1h','Single Arm Triceps Extension (Cable)':'d1h','Triceps Kickback (Cable)':'d1h','Overhead Triceps Extension (Cable - Single Arm)':'d1h',
   'Incline Bench Press (Dumbbell)':'d5a','EZ Bar Curl':'d5c','Bicep Curl (EZ Bar)':'d5c','Bicep Curl (Barbell)':'d5c','Leg Extension (Machine)':'d5b_le',
   'Bench Press (Dumbbell)':'d1a','Lat Pulldown (Machine)':'d1b','Lat Pulldown (Cable)':'d1b','Skullcrusher (EZ Bar)':'d2g_ez','Skull Crusher (EZ Bar)':'d2g_ez','Reverse Grip Skullcrusher (EZ Bar)':'d2g_ez','Single Arm Lat Pulldown':'d1k','Single Arm Lat Pulldown (Cable)':'d1k','Lat Pulldown - Single Arm (Cable)':'d1k',
@@ -329,10 +329,10 @@ const STRONG_MAP={
   'Romanian Deadlift (Dumbbell)':'d2c','Romanian Deadlift (Barbell)':'d2c_bb','Cable Y Raise':'d3g','Calf Press on Seated Leg Press':'d2e','Cable Reverse Fly':'d2f','Cable EZ Bar Skull Crusher':'d2g','Bayesian Cable Curl':'d2h','Bicep Curl (Cable)':'d2h','Bicep Curl (Dumbbell)':'d2d_db','Leg Press':'d2e_lp','Calf Press on Leg Press':'d2e',
   'Bench Press (Smith Machine)':'d3a','Lunge (Dumbbell)':'d3c','Dumbbell Step Up':'d3c','Bulgarian Split Squat':'d3h','Bulgarian Split Squat (Dumbbell)':'d3h',
   'Face Pull (Cable)':'d3d','Cable Crunch':'d3e','Lateral Raise (Cable)':'d3f',
-  'Seated Overhead Press (Dumbbell)':'d4a',
+  'Seated Overhead Press (Dumbbell)':'d4a','Shoulder Press (Machine)':'d4a','Shoulder Press (Plate Loaded)':'d4a',
   'Hammer Curl (Dumbbell)':'d4d','Triceps Pushdown (Cable - Straight Bar)':'d4e',
   'Good Morning (Barbell)':'d4c','Triceps Pushdown (Cable - Rope)':'d4e',
-  'Cable Leg Curl - Hamstring':'d4f','Cross Body Hammer Curl':'d4d',
+  'Cable Leg Curl - Hamstring':'dlc','Cross Body Hammer Curl':'d4d',
   'Chest Press (Machine)':'d1f','Incline Curl (Dumbbell)':'d1g','Reverse Fly (Cable)':'d2f','Skullcrusher (Cable)':'d2g','Skullcrusher (Barbell)':'d2g'
 };
 function csvRows(t){const out=[];let row=[],f='',q=false;
