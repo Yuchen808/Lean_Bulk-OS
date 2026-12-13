@@ -116,6 +116,7 @@ svg text{fill:var(--muted);font-size:10px}
 <nav><div>
   <button data-tab="today" class="on">今天</button>
   <button data-tab="train">训练</button>
+  <button data-tab="run">跑步</button>
   <button data-tab="trend">趋势</button>
   <button data-tab="set">设置</button>
 </div></nav>
@@ -285,7 +286,7 @@ function nextDay(before){for(let i=S.sessions.length-1;i>=0;i--){const ss=S.sess
 const STRONG_MAP={
   'Lying Leg Curl (Machine)':'d5d_sc','Seated Leg Curl (Machine)':'d5d_sc','Leg Curl (Cable)':'d5d',
   'Triceps Extension (Cable - Single Arm)':'d1h','Single Arm Triceps Extension (Cable)':'d1h','Triceps Kickback (Cable)':'d1h','Overhead Triceps Extension (Cable - Single Arm)':'d1h',
-  'Incline Bench Press (Dumbbell)':'d5a','Preacher Curl (Dumbbell)':'d5c','Preacher Curl (Barbell)':'d5c','Preacher Curl (Machine)':'d5c','Leg Extension (Machine)':'d5b_le',
+  'Incline Bench Press (Dumbbell)':'d5a','EZ Bar Curl':'d5c','Bicep Curl (EZ Bar)':'d5c','Bicep Curl (Barbell)':'d5c','Leg Extension (Machine)':'d5b_le',
   'Bench Press (Dumbbell)':'d1a','Lat Pulldown (Machine)':'d1b','Lat Pulldown (Cable)':'d1b',
   'Squat (Smith Machine)':'d1c','Lateral Raise (Dumbbell)':'d1d','Triceps Extension (Cable)':'d1h',
   'Incline Bench Press (Smith Machine)':'d2a','Bent Over One Arm Row (Dumbbell)':'d2b',
@@ -337,7 +338,7 @@ function toast(m){const e=document.createElement('div');e.textContent=m;e.style.
 function render(){
   PENDING_RENDER=false;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===TAB));
-  $('#app').innerHTML=tokGate()||(syncWarn()+({today:vToday,train:vTrain,trend:vTrend,set:vSet})[TAB]());
+  $('#app').innerHTML=tokGate()||(syncWarn()+({today:vToday,train:vTrain,run:vRun,trend:vTrend,set:vSet})[TAB]());
 }
 // 同步拉下来新数据时：正在输入 / 训练草稿没保存，就先不重绘（不冲掉正在打的字），离开输入框再画
 let PENDING_RENDER=false;
@@ -381,6 +382,7 @@ function vToday(){
   let h=`<h1>Lean Bulk OS</h1>
   <div class="row between"><div class="date tap" data-a="cal">${d.getMonth()+1}月${d.getDate()}日 周${WD[d.getDay()]}</div>
   <div class="row"><button class="ghost" data-a="prev">‹</button>${sameDay?'':'<button class="ghost" data-a="today">今天</button>'}<button class="ghost" data-a="next" ${sameDay?'disabled style="opacity:.3"':''}>›</button></div></div>`;
+  const rpT=runPlan(s);if(rpT){const rd=runsOn(s);h+=`<div class="card tap" data-a="gorun"><div class="row between"><div class="lbl">跑步 · 第 ${rpT.w} 周</div>${rd.length?'<span style="color:var(--ok)">✓ 已记</span>':''}</div><div class="mid" style="margin-top:4px">${rpT.kind==='int'?rpT.t+' 间歇':rpT.t}</div>${rd.length?`<div class="sub num" style="margin-top:4px">${rd.map(runSum).join(' / ')}</div>`:rpT.kind==='int'?`<div class="sub" style="margin-top:4px">${INT_TXT(rpT.reps)}</div>`:''}</div>`}
   if(v)h+=`<div class="card verdict"><div class="lbl">本周结论</div><div class="mid" style="margin-top:4px">${v.t}</div><div class="sub" style="margin-top:4px">${v.d}${v.delta!=null?` 周变化 ${v.delta>=0?'+':''}${v.delta.toFixed(2)} kg。`:''}</div></div>`;
   h+=`<div class="card"><div class="lbl">晨重</div>
     <div class="row" style="margin-top:8px"><input id="w" type="number" inputmode="decimal" step="0.01" placeholder="${(weights().slice(-1)[0]||[0,68])[1]}" value="${D.w||''}" data-saved="${D.w||''}" style="width:130px;font-size:22px;font-weight:700" class="num ${D.w?'saved':''}"><span class="sub">kg</span>
@@ -483,6 +485,50 @@ function vTrain(){
   }
   const recent=S.sessions.slice(-5).reverse();
   if(recent.length)h+=`<div class="card list" style="margin-top:14px"><div class="lbl" style="margin-bottom:4px">最近</div>${recent.map(x=>`<div class="r"><span>${x.date.slice(5)} · ${PLAN[x.day]?x.day:(x.name||'其他')}${x.src==='strong'?' <span class="pill">Strong</span>':''}</span><span class="sub">${Object.keys(x.sets).length} 个动作</span></div>`).join('')}</div>`;
+  return h;
+}
+
+/* ---------- 跑步：计划 + 记录 + 进步（数据由 agent 用 tools/lb.mjs run 写进云端 runs） ---------- */
+const RUN_KIND={easy:'轻松',int:'间歇',long:'长跑',test:'测试',race:'比赛'};
+const runsOn=s=>(S.runs||[]).filter(x=>x.date===s);
+const runSum=r=>`${r.min} 分钟${r.km?` · ${r.km} km · ${paceStr(r.min,r.km)}/km`:''}${r.hr?` · 平均 ${r.hr} bpm`:''}`;
+const repAvg=r=>{const a=(r.reps||[]).filter(x=>x.hr);if(!a.length)return null;const km=a.every(x=>x.km)?a.reduce((s,x)=>s+x.km,0):null;
+  return {hr:Math.round(a.reduce((s,x)=>s+x.hr,0)/a.length),kmh:km?km/(a.length*4/60):null,pace:km?paceStr(a.length*4,km):''}};
+function runCell(s,today){
+  const p=runPlan(s),done=runsOn(s),d=parse(s);if(!p)return'';
+  const past=s<today,isT=s===today;
+  const st=done.length?`<span style="color:var(--ok)">✓</span> <span class="sub num">${done.map(runSum).join(' / ')}</span>`:past?'<span class="sub">没记</span>':isT?'<span class="pill">今天</span>':'';
+  return `<div class="r" style="display:block;padding:9px 0"><div class="row between"><span><b>周${WD[d.getDay()]}</b> <span class="sub num">${s.slice(5)}</span></span>${st}</div>
+    <div style="margin-top:3px">${p.kind==='int'?`<b>${p.t} 间歇</b>`:p.t}</div>
+    ${p.kind==='int'?`<div class="sub" style="margin-top:2px">${INT_TXT(p.reps)}</div>`:''}</div>`;
+}
+function vRun(){
+  const today=TODAY(),M=S.settings.hrmax||Math.max(0,...(S.runs||[]).map(r=>r.hrMax||0))||null;
+  const left=Math.round((parse(RUN_RACE)-parse(today))/864e5);
+  let h=`<h1>跑步</h1><div class="date">Ranelagh Half · 2027 年 5 月 9 日${left>=0?` · 还有 ${left} 天`:''}</div>`;
+  // 本周（还没开始就显示第一周）
+  const m0=today<RUN_FROM?RUN_FROM:monday(today),slots=[1,3,6].map(k=>addD(m0,k)),wp=runPlan(slots[0]);
+  if(wp)h+=`<div class="card list"><div class="row between" style="margin-bottom:2px"><div class="lbl">第 ${wp.w} 周 / 21 · ${runPhase(wp.w)}</div><div class="sub num">${m0.slice(5)} 起</div></div>
+    ${slots.map(s=>runCell(s,today)).join('')}
+    <div class="sub" style="margin-top:8px">周二在 D2 之后轻松跑；周四不练力量，跑 4×4；周日长跑。${M?`4×4 快跑段目标 ${Math.round(M*.85)}–${Math.round(M*.95)} bpm（最大心率 ${M}${S.settings.hrmax?'':'，按记录里最高的心率估，偏低'}）。`:'最大心率还没设：第一次 4×4 最后一段的峰值心率就很接近，记完我来设。'}</div></div>`;
+  // 4×4 进步：快跑段平均心率 + 速度（同样心率跑得更快 = 进步）
+  const ints=(S.runs||[]).filter(r=>r.kind==='int'&&repAvg(r));
+  const sp=ints.filter(r=>repAvg(r).kmh).map(r=>[r.date,repAvg(r).kmh]);
+  h+=`<div class="card"><div class="row between"><div class="lbl">4×4 · 快跑段速度 km/h</div><div class="sub num">${ints.length} 次</div></div>
+    ${ints.length?spark(sp)+`<div class="list" style="margin-top:6px">${ints.slice(-6).reverse().map(r=>{const a=repAvg(r);return `<div class="r num"><span>${r.date.slice(5)}</span><span>${a.pace?a.pace+'/km · ':''}${a.hr} bpm</span><span class="sub">${r.reps.map(x=>x.hr||'—').join(' · ')}</span></div>`}).join('')}</div>`:'<div class="sub" style="margin-top:6px">还没有 4×4 记录。每次看两个数：快跑段心率差不多时，速度在不在涨；速度一样时，心率在不在降。</div>'}</div>`;
+  // 有氧效率：轻松跑 / 长跑每次心跳跑多少米
+  const ef=(S.runs||[]).filter(r=>(r.kind==='easy'||r.kind==='long')&&metersPerBeat(r)).map(r=>[r.date,metersPerBeat(r)]);
+  h+=`<div class="card"><div class="row between"><div class="lbl">有氧效率 · 米 / 心跳</div><div class="sub num">${ef.length?ef[ef.length-1][1].toFixed(2):''}</div></div>
+    ${ef.length?spark(ef,320,70,null,null,.05):'<div class="sub" style="margin-top:6px">轻松跑和长跑算：距离 ÷（平均心率 × 分钟）。Zone 2 练对了，这条线会慢慢往上走。</div>'}</div>`;
+  // 最近
+  const rec=(S.runs||[]).slice(-8).reverse();
+  if(rec.length)h+=`<div class="card list"><div class="lbl" style="margin-bottom:4px">最近</div>${rec.map(r=>`<div class="r"><span>${r.date.slice(5)} · ${RUN_KIND[r.kind]||r.kind}</span><span class="sub num">${runSum(r)}</span></div>`).join('')}</div>`;
+  // 全部 21 周
+  const cw=today<RUN_FROM?0:(runPlan(addD(monday(today),1))||{}).w;
+  let all='';for(let i=0;i<RUN_WEEKS.length;i++){const ph=RUN_PHASE.find(p=>p[0]===i+1);if(ph)all+=`<div class="lbl" style="margin:12px 0 2px">第 ${ph[0]} 周起 · ${ph[1]}</div>`;
+    const [a,b,c]=RUN_WEEKS[i];all+=`<div class="r" style="display:block;padding:7px 0;${i+1===cw?'font-weight:650':''}"><div class="row between"><span>第 ${i+1} 周${i+1===cw?' · 本周':''}</span><span class="sub num">${addD(RUN_FROM,7*i).slice(5)}</span></div>
+      <div class="sub" style="margin-top:2px">二 ${a} · 四 ${/^\d×4$/.test(b)?b+' 间歇':b} · 日 ${c}</div></div>`}
+  h+=`<details class="card list"><summary class="lbl" style="cursor:pointer">全部 21 周计划</summary>${all}</details>`;
   return h;
 }
 
@@ -778,6 +824,7 @@ function snackSheet(){
 /* ---------- 交互 ---------- */
 document.addEventListener('click',e=>{
   const nb=e.target.closest('nav button');if(nb){TAB=nb.dataset.tab;render();scrollTo(0,0);return}
+  if(e.target.closest('[data-a="gorun"]')){TAB='run';render();scrollTo(0,0);return}
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,D=day(VIEW);
   // 点在弹层内容上（不是按钮）时，不要当成点背景关闭

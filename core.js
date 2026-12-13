@@ -170,7 +170,7 @@ const PLAN={
   D5:{n:'全身 E · 弱项',ex:[
     ['d5a','上斜哑铃卧推',6,8,2,4],['d5b','史密斯深蹲（脚前伸 + 垫脚跟）',8,10,2.5,4],['d5d','俯卧绳索腿弯举',10,12,1.25,3],
     ['d3f','单臂绳索侧平举',12,15,1.25,3],['d2e','腿举机提踵',12,15,5,3],
-    ['d4e','直杆三头下压',10,12,2.5,2,'A1'],['d5c','牧师凳弯举',10,12,1.25,2,'A2']]}
+    ['d4e','直杆三头下压',10,12,2.5,2,'A1'],['d5c','站姿 EZ 杆弯举',10,12,2.5,2,'A2']]}
 };
 // 可替换动作：同一个位置换成别的动作，各自记各自的进度（旧课表的动作也放这里）
 const ALT={
@@ -188,7 +188,52 @@ const UNI=new Set(['d2b','d2d_uc','d2h','d4b','d4f','d3f','d3g','d5d','d1h']);
 const ALL_EX=[];for(const k in PLAN)for(const e of PLAN[k].ex)for(const x of[e,...(ALT[e[0]]||[])])if(!ALL_EX.some(y=>y[0]===x[0]))ALL_EX.push(x);
 const OLD=[['杠铃深蹲',71.3,6],['卧推',61.3,9],['硬拉',81.3,8]];
 
-const DEF=()=>({v:1,days:{},sessions:[],custom:[],settings:{prot:165,kcal:2500,fat:65,trainDays:[1,2,4,5]}});
+/* ---------- 跑步：Ranelagh Half 21 周（2026-12-14 周一起，2027-05-09 周日比赛） ----------
+   2026-12-13 改：周四（不练力量）一律改 4×4；原来周四的稳跑 / 目标配速挪进周日长跑的后半段。
+   减量周（4、8、12、18）和赛前（20）周四减成 3×4 / 2×4；测试周（14）和比赛周（21）周四照原计划轻松跑。
+   一周三跑：[周二（练 D2 之后）, 周四, 周日]。'N×4' = 间歇，其余按文字。 */
+const RUN_FROM='2026-12-14',RUN_RACE='2027-05-09';
+const RUN_WEEKS=[
+  ['25 分钟轻松','4×4','35 分钟轻松'],
+  ['25–30 分钟轻松','4×4','40 分钟轻松'],
+  ['30 分钟轻松','4×4','45 分钟轻松'],
+  ['25 分钟轻松','3×4','35–40 分钟轻松（减量）'],
+  ['30 分钟轻松','4×4','50 分钟轻松'],
+  ['30 分钟轻松','4×4','55 分钟轻松'],
+  ['30 分钟轻松','4×4','60 分钟轻松'],
+  ['25–30 分钟轻松','3×4','45–50 分钟轻松（减量）'],
+  ['30–35 分钟轻松','4×4','65 分钟，后半段含 2×6 分钟稳跑'],
+  ['30–35 分钟轻松','4×4','70 分钟，后半段含 2×8 分钟稳跑'],
+  ['35 分钟轻松','4×4','75 分钟，后半段含 3×6 分钟稳跑'],
+  ['30 分钟轻松','3×4','60 分钟轻松（减量）'],
+  ['35 分钟轻松','4×4','80 分钟，后半段含 2×10 分钟稳跑'],
+  ['25–35 分钟轻松','25–35 分钟轻松','10 km 测试（没状态就轻松跑 60–75 分钟）'],
+  ['30–35 分钟轻松','4×4','80–85 分钟，可含 2×6 分钟稳跑'],
+  ['35 分钟轻松','4×4','90 分钟，后半段含 2×10 分钟目标配速'],
+  ['30–35 分钟轻松','4×4','95 分钟，含 3×8 分钟目标配速，练补给'],
+  ['30–35 分钟轻松','3×4','100–110 分钟轻松，最长跑（约 16–18 km）'],
+  ['30 分钟轻松','4×4','75–80 分钟，含 2×8 分钟目标配速'],
+  ['25–30 分钟轻松','2×4','50–60 分钟，含 2×5 分钟目标配速'],
+  ['25 分钟轻松','20 分钟轻松（腿累可省掉）','08:30 Ranelagh Half · 21.1 km']
+];
+const RUN_PHASE=[[1,'打底'],[6,'延长周末那一跑'],[11,'半马专项与 10 km 检查'],[17,'最长跑、减量、比赛']];
+const RUN_SLOT={2:0,4:1,0:2};
+const INT_TXT=n=>`热身 10 分钟 → ${n} 次 × 4 分钟快跑（85–95% 最大心率）/ 中间 3 分钟慢跑 → 放松 5 分钟`;
+// 某一天的计划跑：{w 第几周, i 0 周二 / 1 周四 / 2 周日, t 文字, kind easy|int|long|test|race, reps 间歇次数}；那天没跑步就 null
+function runPlan(s){
+  const k=Math.round((parse(s)-parse(RUN_FROM))/864e5);if(k<0)return null;
+  const w=Math.floor(k/7);if(w>=RUN_WEEKS.length)return null;
+  const i=RUN_SLOT[parse(s).getDay()];if(i==null)return null;
+  const t=RUN_WEEKS[w][i],m=t.match(/^(\d)×4$/);
+  const kind=m?'int':/Ranelagh/.test(t)?'race':/10 km 测试/.test(t)?'test':i===2?'long':'easy';
+  return {w:w+1,i,t,kind,reps:m?+m[1]:0};
+}
+const runPhase=w=>{let p='';for(const[a,n]of RUN_PHASE)if(w>=a)p=n;return p};
+// 有氧效率：每次心跳跑多少米（同样心率跑得更快 = 数字变大）
+const metersPerBeat=r=>r&&r.km&&r.hr&&r.min?r.km*1000/(r.hr*r.min):null;
+const paceStr=(min,km)=>{if(!min||!km)return'';const p=min/km,mm=Math.floor(p),ss=Math.round((p-mm)*60);return ss===60?`${mm+1}:00`:`${mm}:${pad(ss)}`};
+
+const DEF=()=>({v:1,days:{},sessions:[],runs:[],custom:[],settings:{prot:165,kcal:2500,fat:65,trainDays:[1,2,4,5]}});
 
 /* ---------- 日期 ---------- */
 const pad=n=>String(n).padStart(2,'0');
@@ -245,7 +290,7 @@ function defaultDay(s,settings){
      其他数组（食材 items 等）整体当一个值。
    - 不看设备时钟，只比内容；updatedAt 只是给旧版本 app 看的标记。 */
 const LOCAL_ONLY=['born','bornFresh','cloudAt','updatedAt','_lid'];
-const KEYED_PATHS=[/^days\.[^.]+\.extras$/,/^sessions$/,/^custom$/,/^myFoods$/];
+const KEYED_PATHS=[/^days\.[^.]+\.extras$/,/^sessions$/,/^runs$/,/^custom$/,/^myFoods$/];
 const isObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 function deq(a,b){
   if(a===b)return true;
@@ -267,11 +312,13 @@ function ensureIds(arr,prefix,keyOf,fresh){
   const used=new Set();for(const x of arr)if(isObj(x)){if(used.has(x.id))x.id=x.id+'~'+hashStr(JSON.stringify(x));used.add(x.id)}
 }
 const sessKey=x=>x.date+'|'+(x.ts||x.day||'');
+const runKey=x=>x.date+'|'+(x.ts||x.kind||'');
 // 补齐结构和 id（不改已有的值）。fresh=true：没 id 的都是刚加的，给随机 id。
 function normalizeDoc(doc,fresh){
   if(!isObj(doc))return doc;
   if(!isObj(doc.days))doc.days={};
   if(!Array.isArray(doc.sessions))doc.sessions=[];
+  if(!Array.isArray(doc.runs))doc.runs=[];
   if(!Array.isArray(doc.custom))doc.custom=[];
   if(!isObj(doc.settings))doc.settings={prot:165,kcal:2500,fat:65,trainDays:[1,2,4,5]};
   if(!Array.isArray(doc.settings.trainDays))doc.settings.trainDays=[1,2,4,5];
@@ -284,9 +331,10 @@ function normalizeDoc(doc,fresh){
     if(!Array.isArray(D.extras))D.extras=[];
     ensureIds(D.extras,'x',x=>JSON.stringify(x),fresh)}
   ensureIds(doc.sessions,'s',sessKey,fresh);
+  ensureIds(doc.runs,'r',runKey,fresh);
   ensureIds(doc.custom,'c',x=>x.n||JSON.stringify(x),fresh);
   if(Array.isArray(doc.myFoods))ensureIds(doc.myFoods,'f',x=>x.n||JSON.stringify(x),fresh);
-  sortSessions(doc.sessions);
+  sortSessions(doc.sessions);sortSessions(doc.runs);
   return doc;
 }
 function sortSessions(a){a.sort((x,y)=>{const p=x.date+(x.ts||''),q=y.date+(y.ts||'');return p<q?-1:p>q?1:0})}
@@ -295,6 +343,7 @@ function validateDoc(doc){
   if(!isObj(doc))return '不是 JSON 对象';
   if(!isObj(doc.days))return '没有 days';
   if(doc.sessions!=null&&!Array.isArray(doc.sessions))return 'sessions 不是数组';
+  if(doc.runs!=null&&!Array.isArray(doc.runs))return 'runs 不是数组';
   if(doc.settings!=null&&!isObj(doc.settings))return 'settings 不对';
   for(const k in doc.days){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return '日期 key 不对：'+k;const D=doc.days[k];
     if(!isObj(D))return k+' 不是对象';
@@ -302,6 +351,7 @@ function validateDoc(doc){
     if(D.meals!=null&&!isObj(D.meals))return k+' meals 不对';
     if(D.done!=null&&!isObj(D.done))return k+' done 不对'}
   for(const x of doc.sessions||[])if(!isObj(x)||!/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')||!isObj(x.sets))return '有一条训练格式不对';
+  for(const x of doc.runs||[])if(!isObj(x)||!/^\d{4}-\d{2}-\d{2}$/.test(x.date||''))return '有一条跑步格式不对';
   return '';
 }
 function stripLocal(doc){const o={};for(const k in doc)if(!LOCAL_ONLY.includes(k))o[k]=doc[k];return o}
@@ -331,7 +381,7 @@ function merge3(b,l,r,prefer,path,ctx){
     // 本机新加的放在它在本机里前一个元素后面
     let prev=null;for(const x of l){if(!isObj(x)||!x.id)continue;if(!order.includes(x.id)){const i=prev?order.indexOf(prev):-1;order.splice(i+1,0,x.id)}prev=x.id}
     const out=[];for(const id of order){const v=merge3(B.get(id),L.get(id),R.get(id),prefer,path+'[]',ctx);if(v!==undefined)out.push(v)}
-    if(path==='sessions')sortSessions(out);
+    if(path==='sessions'||path==='runs')sortSessions(out);
     return out}
   return jclone(prefer==='r'?r:l);
 }
@@ -353,7 +403,7 @@ function pruneDefaultDays(doc,...keep){for(const k in doc.days)if(!keep.some(o=>
 // 有没有真数据（不是只有默认值）
 function hasRealData(doc){
   if(!isObj(doc)||!isObj(doc.days))return false;
-  if((doc.sessions||[]).length)return true;
+  if((doc.sessions||[]).length||(doc.runs||[]).length)return true;
   for(const k in doc.days){const D=doc.days[k];if(!isObj(D))continue;
     if(D.w||D.water||D.creatine||D.vitd||(D.extras||[]).length||Object.values(D.done||{}).some(Boolean)||D.bf||D.pre)return true;
     if(D.meals&&Object.values(D.meals).some(m=>isObj(m)&&m.items))return true}
@@ -368,6 +418,7 @@ function daySummary(doc){
       meals:['lunch','dinner'].map(m=>JSON.stringify((D.meals&&D.meals[m]&&D.meals[m].items)||null)).join(' / '),
       bf:JSON.stringify(D.bf||null),pre:JSON.stringify(D.pre||null)}}
   const s={};for(const x of doc.sessions||[]){s[x.date]=(s[x.date]||[]);s[x.date].push(x.day+':'+Object.keys(x.sets||{}).sort().join(','))}
-  return {days:o,sessions:s};
+  const r={};for(const x of doc.runs||[]){r[x.date]=(r[x.date]||[]);r[x.date].push((x.kind||'')+':'+(x.min||'')+':'+(x.km||'')+':'+(x.hr||''))}
+  return {days:o,sessions:s,runs:r};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={};

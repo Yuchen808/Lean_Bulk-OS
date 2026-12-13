@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const ctx = vm.createContext({ console });
 vm.runInContext(fs.readFileSync(new URL('../core.js', import.meta.url), 'utf8') +
-  ';var S={};this.K={pruneDefaultDays,merge3,normalizeDoc,validateDoc,patchInPlace,deq,defaultDay,hasRealData,jclone,snackEntry,stripLocal};this.PLAN=PLAN;this.ALT=ALT;this.UNI=UNI', ctx);
+  ';var S={};this.K={pruneDefaultDays,merge3,normalizeDoc,validateDoc,patchInPlace,deq,defaultDay,hasRealData,jclone,snackEntry,stripLocal};this.PLAN=PLAN;this.ALT=ALT;this.UNI=UNI;this.R={runPlan,RUN_WEEKS,metersPerBeat,paceStr,daySummary}', ctx);
 const K = ctx.K, P = x => JSON.parse(JSON.stringify(x));
 const out = [];
 const ok = (n, c, info) => out.push((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  ← ' + JSON.stringify(info)));
@@ -131,6 +131,41 @@ ok('合并结果再合并不变', K.deq(m(B, M1, M1), M1));
   // UNI 里的 id 必须真的存在，否则单侧计数会悄悄失效
   const ghostUni = [...ctx.UNI].filter(id => !ids.has(id));
   ok('UNI 里没有不存在的动作 id', ghostUni.length === 0, ghostUni);
+}
+
+// 14. 跑步计划和数据（2026-12-13 加）
+{
+  const R = ctx.R;
+  ok('计划 21 周、每周三跑', R.RUN_WEEKS.length === 21 && R.RUN_WEEKS.every(w => w.length === 3), R.RUN_WEEKS.length);
+  const p1 = R.runPlan('2026-12-17');
+  ok('第 1 周周四是 4×4 间歇', p1 && p1.w === 1 && p1.kind === 'int' && p1.reps === 4, p1);
+  ok('周一、周三、周五、周六没有跑', ['2026-12-14', '2026-12-16', '2026-12-18', '2026-12-19'].every(d => R.runPlan(d) === null));
+  ok('开始前没有计划', R.runPlan('2026-12-13') === null);
+  ok('第 1 周周日是长跑', R.runPlan('2026-12-20').kind === 'long');
+  ok('减量周周四是 3×4', R.runPlan('2027-01-07').reps === 3, R.runPlan('2027-01-07'));
+  // 英国 3 月底换夏令时，日期计算不能差一天
+  ok('夏令时之后周次还对（第 16 周周四）', R.runPlan('2027-04-01').w === 16 && R.runPlan('2027-04-01').kind === 'int', R.runPlan('2027-04-01'));
+  ok('测试周周四是轻松跑、周日是测试', R.runPlan('2027-03-18').kind === 'easy' && R.runPlan('2027-03-21').kind === 'test');
+  ok('比赛日', R.runPlan('2027-05-09').kind === 'race' && R.runPlan('2027-05-09').w === 21, R.runPlan('2027-05-09'));
+  ok('比赛之后没有计划', R.runPlan('2027-05-11') === null);
+  ok('原周四的稳跑都挪到了周日', R.RUN_WEEKS.every(w => !/稳跑|目标配速/.test(w[1])));
+  ok('配速格式', R.paceStr(43, 7.2) === '5:58' && R.paceStr(30, 6) === '5:00', [R.paceStr(43, 7.2), R.paceStr(30, 6)]);
+  ok('米/心跳', Math.abs(R.metersPerBeat({ km: 6, hr: 140, min: 40 }) - 6000 / 5600) < 1e-9);
+
+  const D0 = doc({});
+  ok('新文档有 runs 数组', Array.isArray(D0.runs) && D0.runs.length === 0, D0.runs);
+  ok('runs 不是数组 → 不合法', K.validateDoc({ days: {}, runs: {} }) !== '');
+  ok('跑步没日期 → 不合法', K.validateDoc({ days: {}, runs: [{ min: 30 }] }) !== '');
+  const Br = doc({}); Br.runs = [{ id: 'r1', date: '2026-12-15', kind: 'easy', min: 25 }];
+  let Lr = P(Br), Rr = P(Br);
+  Lr.runs.push({ id: 'r2', date: '2026-12-17', kind: 'int', min: 43 });
+  Rr.runs.push({ id: 'r3', date: '2026-12-20', kind: 'long', min: 35 });
+  let Mr = m(Br, Lr, Rr);
+  ok('两边各记一次跑步 → 都留下且按日期排', Mr.runs.map(x => x.id).join() === 'r1,r2,r3', Mr.runs);
+  Lr = P(Br); Lr.runs = []; Rr = P(Br);
+  ok('本机删掉的跑步不复活', m(Br, Lr, Rr).runs.length === 0);
+  ok('有跑步就算有真数据', K.hasRealData({ days: {}, runs: [{ date: '2026-12-15' }] }));
+  ok('备份摘要包含跑步', JSON.stringify(R.daySummary(Mr).runs['2026-12-17']) === JSON.stringify(['int:43::']), R.daySummary(Mr).runs);
 }
 
 const fails = out.filter(x => x.startsWith('FAIL'));

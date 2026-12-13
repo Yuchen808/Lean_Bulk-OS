@@ -12,6 +12,10 @@
 //   node tools/lb.mjs set 2026-12-10 water 2000              字段：w water creatine vitd train tpl
 //   node tools/lb.mjs done 2026-12-10 lunch false
 //   node tools/lb.mjs session 2026-12-10 D2 '{"d2a":[[40,8],[40,8],[40,7]],"d2h":{"L":[[10,12]],"R":[[10,11]]}}' --id 1210-t --name "Full Body B"
+//   node tools/lb.mjs run 2026-12-17 --file run.csv --id 1217-run      跑步：读 Polar CSV / TCX / GPX，按那天的计划判断类型（4×4 自动找 4 段快跑）
+//   node tools/lb.mjs run 2026-12-17 '{"min":43,"km":7.2,"hr":158,"hrMax":184}' --id 1217-run   没有文件（只有截图）就直接写数字；--kind easy|int|long|test|race 覆盖类型，--note 备注
+//   node tools/lb.mjs rmrun 2026-12-17 1217-run
+//   node tools/lb.mjs hrmax 192                               设最大心率（算 4×4 区间和心率区间用）
 //   node tools/lb.mjs backup backups/                        存一份云端快照
 //   node tools/lb.mjs audit backups/data_cloud_x.json        和备份逐天对比：有任何一天比备份少就报出来（退出码 1）
 // 加 --dry 只打印改动不写。环境变量 LB_API / LB_TOKEN 只给测试用。
@@ -20,11 +24,12 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { readFile as readHr } from './hr.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ctx = vm.createContext({ console });
 vm.runInContext(fs.readFileSync(path.join(here, '..', 'core.js'), 'utf8') +
-  '\n;var S=null;this.K={FOOD,UNI:typeof UNI!=="undefined"?UNI:null,PLAN,ALT,snackEntry,sumItems,totals,meal,getItems,defaultDay,normalizeDoc,validateDoc,stripLocal,deq,jclone,daySummary,setS:d=>{S=d}};', ctx);
+  '\n;var S=null;this.K={FOOD,UNI:typeof UNI!=="undefined"?UNI:null,PLAN,ALT,runPlan,paceStr,metersPerBeat,snackEntry,sumItems,totals,meal,getItems,defaultDay,normalizeDoc,validateDoc,stripLocal,deq,jclone,daySummary,setS:d=>{S=d}};', ctx);
 const K = ctx.K;
 const API = process.env.LB_API || 'https://api.github.com/repos/Yuchen808/Lean_Bulk-Data/contents/data.json';
 const TOKEN = process.env.LB_TOKEN || (() => { try { return execSync('gh auth token', { encoding: 'utf8' }).trim() } catch { return '' } })();
@@ -88,6 +93,14 @@ function checkItems(items) {
 }
 const r1 = v => Math.round(v * 10) / 10;
 const st = a => ({ w: r1(a.reduce((x, y) => x + y[0], 0) / a.length), r: r1(a.reduce((x, y) => x + y[1], 0) / a.length), n: a.length, all: a });
+function fmtRun(r) {
+  const p = K.paceStr(r.min, r.km), mpb = K.metersPerBeat(r);
+  let s = `跑步 ${r.kind}：${r.min ?? '—'} 分钟${r.km ? ' · ' + r.km + ' km · ' + p + '/km' : ''}${r.hr ? ' · 平均心率 ' + r.hr : ''}${r.hrMax ? ' · 最高 ' + r.hrMax : ''}${mpb ? ' · ' + mpb.toFixed(2) + ' 米/心跳' : ''}  (id ${r.id})`;
+  const NL = '\n    ';
+  if (r.reps) s += NL + r.reps.map((x, i) => `第 ${i + 1} 段 ${x.hr ?? '—'} bpm（峰 ${x.hrMax ?? '—'}）${x.km ? ' · ' + K.paceStr(x.min, x.km) + '/km' : ''}`).join(NL);
+  if (r.zones) s += NL + `心率区间（分钟，按 ${r.zoneBase}）：Z1 ${r.zones[0]} · Z2 ${r.zones[1]} · Z3 ${r.zones[2]} · Z4 ${r.zones[3]} · Z5 ${r.zones[4]}`;
+  if (r.note) s += NL + '备注：' + r.note; return s;
+}
 function fmtDay(doc, d) {
   const D = doc.days[d]; if (!D) return d + '：没有记录';
   K.setS(doc);
@@ -97,6 +110,8 @@ function fmtDay(doc, d) {
   for (const e of D.extras) lines.push(`  + ${e.n} ≈ ${Math.round(e.k || 0)} kcal · 蛋白 ${Math.round(e.p || 0)}g  (id ${e.id})`);
   lines.push(`  合计（打勾的 + 加餐）：${Math.round(t.k)} kcal · 蛋白 ${Math.round(t.p)}g · 碳水 ${Math.round(t.c)}g · 脂肪 ${Math.round(t.f)}g`);
   const ss = doc.sessions.filter(x => x.date === d); for (const s of ss) lines.push(`  训练 ${s.day} ${s.name || ''}：${Object.keys(s.sets).join(', ')}  (id ${s.id})`);
+  const rp = K.runPlan(d); if (rp) lines.push(`  跑步计划 第 ${rp.w} 周：${rp.t}`);
+  for (const r of (doc.runs || []).filter(x => x.date === d)) lines.push('  ' + fmtRun(r));
   return lines.join('\n');
 }
 // 备份对比：任何一天的体重 / 喝水 / 肌酸 / 维 D / 打勾 / 加餐 / 餐内容 / 训练 比备份少，都算丢
@@ -113,6 +128,7 @@ function audit(cur, bak) {
     for (const f of ['meals', 'bf', 'pre']) if (x[f] !== y[f]) bad.push(`${d} ${f} 内容变了`);
   }
   for (const d in b.sessions) { const x = a.sessions[d] || []; for (const s of b.sessions[d]) if (!x.includes(s)) bad.push(`${d} 训练 ${s} 丢了或变了`) }
+  for (const d in b.runs || {}) { const x = (a.runs || {})[d] || []; for (const s of b.runs[d]) if (!x.includes(s)) bad.push(`${d} 跑步 ${s} 丢了或变了`) }
   return bad;
 }
 
@@ -146,7 +162,7 @@ switch (cmd) {
   case 'done': { const [d, k, v] = rest; if (![...MEALS, 'snack'].includes(k)) die('餐只能是 ' + MEALS.join(' / ') + ' / snack'); await write(`${d} ${k} 打勾 = ${v}`, doc => { const D = day(doc, d); if (v === 'false') delete D.done[k]; else D.done[k] = true; return fmtDay(doc, d) }); break }
   case 'session': {
     const [d, dc, js] = rest; const id = flag('id'), name = flag('name'); if (!id || id === true) die('训练要给一个稳定的 --id（例如 1210-t）');
-    if (!K.PLAN[dc] && dc !== 'S') die('课表日只能是 D1–D4 或 S'); const raw = parseJ(js, 'sets'); const sets = {};
+    if (!K.PLAN[dc] && dc !== 'S') die('课表日只能是 ' + Object.keys(K.PLAN).join(' / ') + ' 或 S'); const raw = parseJ(js, 'sets'); const sets = {};
     for (const ex in raw) { const v = raw[ex];
       if (Array.isArray(v)) { if (!v.length || v.some(s => !Array.isArray(s) || s.length < 2)) die(ex + ' 的组写成 [[重量, 次数], …]'); sets[ex] = st(v) }
       else if (v && v.L && v.R) { const L = st(v.L), R = st(v.R); sets[ex] = { w: L.w, r: L.r, wR: R.w, rR: R.r } }
@@ -154,6 +170,22 @@ switch (cmd) {
     const rec = { id: 'agent:' + id, date: d, day: dc, src: 'agent', sets }; if (name && name !== true) rec.name = name;
     await write(`记入 ${d} 训练 ${dc}`, doc => { const i = doc.sessions.findIndex(x => x.id === rec.id); if (i >= 0) doc.sessions[i] = rec; else doc.sessions.push(rec); day(doc, d).train = true; return fmtDay(doc, d) });
     break }
+  case 'run': {
+    const [d, js] = rest; const id = flag('id'), file = flag('file'), kindF = flag('kind'), note = flag('note');
+    if (!isDate(d)) die('日期格式要 YYYY-MM-DD：' + d); if (!id || id === true) die('跑步要给一个稳定的 --id（例如 1217-run）');
+    const KINDS = ['easy', 'int', 'long', 'test', 'race']; if (kindF && !KINDS.includes(kindF)) die('--kind 只能是 ' + KINDS.join(' / '));
+    const plan = K.runPlan(d); const kind = kindF || (plan && plan.kind) || 'easy';
+    let o;
+    if (file && file !== true) { const { doc } = await get(); const hrmax = doc.settings && doc.settings.hrmax;
+      try { o = readHr(file, { reps: kind === 'int' ? (plan && plan.reps) || 4 : 0, hrmax }) } catch (e) { die('读心率文件失败：' + e.message) } }
+    else { if (!js) die('给 --file 心率文件，或直接给 JSON：{"min":43,"km":7.2,"hr":158}'); o = parseJ(js, '跑步') }
+    for (const f of ['min', 'km', 'hr', 'hrMax']) if (o[f] != null && !(typeof o[f] === 'number' && o[f] >= 0)) die(f + ' 要是数字：' + o[f]);
+    if (o.min == null) die('至少要有时长 min（分钟）');
+    const rec = { ...o, id: 'agent:' + id, date: d, kind, src: file && file !== true ? 'file' : 'agent' }; if (plan) rec.plan = plan.t; if (note && note !== true) rec.note = note;
+    await write(`记入 ${d} 跑步 ${kind}`, doc => { const i = doc.runs.findIndex(x => x.id === rec.id); if (i >= 0) doc.runs[i] = rec; else doc.runs.push(rec); return fmtDay(doc, d) });
+    break }
+  case 'rmrun': { const [d, id] = rest; await write(`删掉 ${d} 跑步 ${id}`, doc => { const n = doc.runs.length; doc.runs = doc.runs.filter(x => !(x.date === d && (x.id === id || x.id === 'agent:' + id))); if (doc.runs.length === n) die('这天没有 id 为 ' + id + ' 的跑步'); return fmtDay(doc, d) }); break }
+  case 'hrmax': { const v = Number(rest[0]); if (!(v > 120 && v < 230)) die('最大心率不对：' + rest[0]); await write(`最大心率 = ${v}`, doc => { doc.settings.hrmax = v; return '最大心率 ' + v }); break }
   case 'backup': { const dir = rest[0] || path.join(here, '..', 'backups'); fs.mkdirSync(dir, { recursive: true }); const { doc, sha } = await get();
     const f = path.join(dir, 'data_cloud_' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 13) + '.json'); fs.writeFileSync(f, JSON.stringify(doc, null, 1)); console.log('已存 ' + f + '（sha ' + sha + '，' + Object.keys(doc.days).length + ' 天）'); break }
   case 'audit': { const bak = JSON.parse(fs.readFileSync(rest[0], 'utf8')); K.normalizeDoc(bak, false); const { doc } = await get(); K.normalizeDoc(doc, false);

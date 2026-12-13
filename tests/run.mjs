@@ -380,6 +380,43 @@ if (want('tool') && !LIVE) {
   await ev(A, () => { const D = S.days['2026-12-10']; D.extras = D.extras.filter(x => x.n !== 'Skyr 碗测试'); save() }); await idle(A.page); await sync(A);
   r = await lb('set', '2026-12-10', 'creatine', 'true');
   ok('手机删掉 agent 的加餐，之后工具再写也不复活', !cloudDay('2026-12-10').extras.some(x => x.n === 'Skyr 碗测试') && cloudDay('2026-12-10').creatine === true, cloudDay('2026-12-10').extras);
+  // 跑步：造一份 Polar Flow 格式的 4×4（热身 10 分钟 → 4 ×（4 分钟快 + 3 分钟慢）→ 放松 5 分钟），逐秒
+  {
+    const tmp = fs.mkdtempSync(path.join(ROOT, 'tests', '.tmp-run-')), rows = []; let dist = 0;
+    const seg = []; seg.push([600, 130, 10]); for (let k = 0; k < 4; k++) { seg.push([240, 176 + k, 13.5]); seg.push([180, 140, 8]) } seg.push([300, 125, 8.5]);
+    let t = 0; for (const [len, hr, kmh] of seg) for (let i = 0; i < len; i++, t++) { dist += kmh / 3.6; const h = i < 40 && hr > 150 ? 140 + (hr - 140) * i / 40 : hr;
+      rows.push(`1,${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')},${Math.round(h)},${kmh},,,,,${dist.toFixed(1)},,`) }
+    const csv = 'Name,Sport,Date,Start time,Duration,Total distance (km),Average heart rate (bpm)\nYW,RUNNING,17-12-2026,07:02:11,00:43:00,9.1,150\n\nSample rate,Time,HR (bpm),Speed (km/h),Pace (min/km),Cadence,Altitude (m),Stride length (m),Distances (m),Temperatures (C),Power (W)\n' + rows.join('\n');
+    const f = path.join(tmp, 'polar_4x4.csv'); fs.writeFileSync(f, csv);
+    r = await lb('hrmax', '190');
+    r = await lb('run', '2026-12-17', '--file', f, '--id', 't-run');
+    const run = gh.doc().runs.find(x => x.id === 'agent:t-run');
+    ok('工具：读 Polar CSV，按计划认成 4×4', run && run.kind === 'int' && run.reps && run.reps.length === 4 && Math.abs(run.min - 43) < 0.2, [run, r.stderr]);
+    ok('工具：4 段快跑找对位置（第 10 / 17 / 24 / 31 分钟起）', run && run.reps.map(x => Math.round(x.at)).join() === '10,17,24,31', run && run.reps);
+    ok('工具：快跑段心率取后 2 分钟、配速对', run && run.reps[0].hr === 176 && run.reps[3].hr === 179 && Math.abs(run.reps[0].km - 0.9) < 0.01, run && run.reps);
+    ok('工具：心率区间按设置的最大心率', run && run.zoneBase === 190 && run.zones.length === 5, run && [run.zoneBase, run.zones]);
+    r = await lb('run', '2026-12-17', '--file', f, '--id', 't-run');
+    ok('工具：同一次跑步跑两次只有一条', gh.doc().runs.filter(x => x.id === 'agent:t-run').length === 1 && /无变化/.test(r.stdout), r.stdout);
+    r = await lb('run', '2026-12-20', '{"min":35,"km":5.6,"hr":142}', '--id', 't-run2');
+    const r2 = gh.doc().runs.find(x => x.id === 'agent:t-run2');
+    ok('工具：只有截图时直接写数字，周日认成长跑', r2 && r2.kind === 'long' && r2.km === 5.6 && r2.plan === '35 分钟轻松', r2);
+    r = await lb('run', '2026-12-20', '{"min":"35"}', '--id', 't-bad');
+    ok('工具：时长不是数字拒绝写', r.status === 2 && !gh.doc().runs.some(x => x.id === 'agent:t-bad'), r.stderr);
+    // TCX 也认
+    const tcx = '<?xml version="1.0"?><TrainingCenterDatabase><Activities><Activity Sport="Running"><Lap><Track>' +
+      Array.from({ length: 1201 }, (_, i) => `<Trackpoint><Time>${new Date(Date.UTC(2026, 11, 15, 7, 0, i)).toISOString()}</Time><DistanceMeters>${(i * 2.8).toFixed(1)}</DistanceMeters><HeartRateBpm><Value>${140 + (i % 3)}</Value></HeartRateBpm></Trackpoint>`).join('') +
+      '</Track></Lap></Activity></Activities></TrainingCenterDatabase>';
+    const ft = path.join(tmp, 'easy.tcx'); fs.writeFileSync(ft, tcx);
+    r = await lb('run', '2026-12-15', '--file', ft, '--id', 't-run3');
+    const r3 = gh.doc().runs.find(x => x.id === 'agent:t-run3');
+    ok('工具：读 TCX（20 分钟、3.36 km、平均 141）', r3 && r3.kind === 'easy' && r3.min === 20 && Math.abs(r3.km - 3.36) < 0.01 && r3.hr === 141, [r3, r.stderr]);
+    fs.rmSync(tmp, { recursive: true, force: true });
+    // 手机：跑步页、今天页都能画出来
+    await sync(A);
+    const view = await ev(A, () => { TAB = 'run'; render(); const t = document.querySelector('#app').innerText; VIEW = '2026-12-17'; TAB = 'today'; render(); const t2 = document.querySelector('#app').innerText; return { t, t2, n: (S.runs || []).length } });
+    ok('手机跑步页：拉到跑步记录、画出 4×4 和计划', view.n >= 3 && /4×4/.test(view.t) && /全部 21 周计划/.test(view.t) && /快跑段/.test(view.t), view.t.slice(0, 400));
+    ok('手机今天页：周四显示 4×4 卡片和已记', /4×4 间歇/.test(view.t2) && /已记/.test(view.t2), view.t2.slice(0, 300));
+  }
   gh.set('{"days":');
   r = await lb('set', '2026-12-10', 'water', '9');
   ok('工具：云端文件坏了拒绝写', r.status === 2 && gh.text === '{"days":', r.stderr);
