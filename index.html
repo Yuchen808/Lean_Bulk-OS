@@ -310,7 +310,7 @@ function weekAvg(mon){
 function verdict(ref){
   const m0=monday(ref),m1=addD(m0,-7),m2=addD(m0,-14);
   const w0=weekAvg(m0),w1=weekAvg(m1),w2=weekAvg(m2);
-  if(!w0||!w1)return{t:'数据不够',d:'每周至少 3 次晨重，连续两周后才出结论。',delta:null};
+  if(!w0||!w1)return{t:'数据不够',d:'每周至少 3 次晨重，连续两周后才出结论。',delta:null,none:1};
   const d0=w0.a-w1.a,d1=w2?w1.a-w2.a:null;
   const firstWeeks=weights().length&&weights()[0][0]>=addD(m0,-21);
   if(d0<-0.1)return{t:'复查饮食与是否生病',d:'均重在降。先看这周有没有漏餐、生病或活动量变大。',delta:d0};
@@ -417,6 +417,7 @@ function vToday(){
   const {t,plan}=totals(D);
   const a7=avg7(s),a7p=avg7(addD(s,-7));
   const isSun=d.getDay()===0;
+  // 2026-12-13：没结论就不在今天页挂红框（红色只留给要他动手的结论）
   const v=isSun?verdict(s):null;
   const prot=S.settings.prot,pp=Math.min(100,t.p/ (prot*1.15)*100),pm=prot/(prot*1.15)*100;
   const sameDay=s===TODAY();
@@ -424,7 +425,7 @@ function vToday(){
   <div class="row between"><div class="date tap" data-a="cal">${d.getMonth()+1}月${d.getDate()}日 周${WD[d.getDay()]}</div>
   <div class="row"><button class="ghost" data-a="prev">‹</button>${sameDay?'':'<button class="ghost" data-a="today">今天</button>'}<button class="ghost" data-a="next" ${sameDay?'disabled style="opacity:.3"':''}>›</button></div></div>`;
   const rpT=runPlan(s);if(rpT){const rd=runsOn(s);h+=`<div class="card tap" data-a="gorun"><div class="row between"><div class="lbl">跑步 · 第 ${rpT.w} 周</div>${rd.length?'<span style="color:var(--ok)">✓ 已记</span>':''}</div><div class="mid" style="margin-top:4px">${rpT.kind==='int'?rpT.t+' 间歇':rpT.t}</div>${rd.length?`<div class="sub num" style="margin-top:4px">${rd.map(runSum).join(' / ')}</div>`:rpT.kind==='int'?`<div class="sub" style="margin-top:4px">${INT_TXT(rpT.reps)}</div>`:''}</div>`}
-  if(v)h+=`<div class="card verdict"><div class="lbl">本周结论</div><div class="mid" style="margin-top:4px">${v.t}</div><div class="sub" style="margin-top:4px">${v.d}${v.delta!=null?` 周变化 ${v.delta>=0?'+':''}${v.delta.toFixed(2)} kg。`:''}</div></div>`;
+  if(v&&!v.none)h+=`<div class="card verdict"><div class="lbl">本周结论</div><div class="mid" style="margin-top:4px">${v.t}</div><div class="sub" style="margin-top:4px">${v.d}${v.delta!=null?` 周变化 ${v.delta>=0?'+':''}${v.delta.toFixed(2)} kg。`:''}</div></div>`;
   h+=`<div class="card"><div class="lbl">晨重</div>
     <div class="row" style="margin-top:8px"><input id="w" type="number" inputmode="decimal" step="0.01" placeholder="${(weights().slice(-1)[0]||[0,68])[1]}" value="${D.w||''}" data-saved="${D.w||''}" style="width:130px;font-size:22px;font-weight:700" class="num ${D.w?'saved':''}"><span class="sub">kg</span>
     <button class="solid" data-a="w" style="margin-left:auto">${D.w?'更新':'记录'}</button></div>
@@ -641,7 +642,7 @@ function vTrend(){
   const pts=[];for(let i=55;i>=0;i--){const s=addD(last,-i);const a=avg7(s);if(a!=null&&S.days[s]&&S.days[s].w)pts.push([s,a])}
   const v=verdict(TODAY());
   let h=`<h1>趋势</h1><div class="date">体重与力量</div>
-  <div class="card verdict"><div class="lbl">本周结论</div><div class="mid" style="margin-top:4px">${v.t}</div><div class="sub" style="margin-top:4px">${v.d}</div></div>
+  <div class="card${v.none?'':' verdict'}"><div class="lbl">本周结论</div><div class="mid" style="margin-top:4px">${v.t}</div><div class="sub" style="margin-top:4px">${v.d}</div></div>
   <div class="card"><div class="row between"><div class="lbl">7 天均重 · 8 周</div><div class="sub num">${pts.length?f1(pts[pts.length-1][1])+' kg':''}</div></div>${spark(pts)}</div>`;
   // 周表
   const m0=monday(TODAY());let rows='';
