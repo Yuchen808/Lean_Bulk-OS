@@ -486,6 +486,18 @@ if (want('tool') && !LIVE) {
     const view = await ev(A, () => { TAB = 'run'; render(); const t = document.querySelector('#app').innerText; VIEW = '2026-12-17'; TAB = 'today'; render(); const t2 = document.querySelector('#app').innerText; return { t, t2, n: (S.runs || []).length } });
     ok('手机跑步页：拉到跑步记录、画出 4×4 和计划', view.n >= 3 && /4×4/.test(view.t) && /第 \d+ \/ 21 周/.test(view.t) && /快跑段/.test(view.t), view.t.slice(0, 400));
     ok('手机今天页：周四显示 4×4 卡片和已记', /4×4 间歇/.test(view.t2) && /已记/.test(view.t2), view.t2.slice(0, 300));
+    // 2026-12-14：recovery 卡。有分 → 分数、分区、三项相对基线、7 天趋势；红 + 4×4 日 → 改 Z2；基线不足 → 写清还差几天；没有任何 recovery → 不显示
+    const rcv = await ev(A, () => { const keep = S.recovery; const R = {};
+      for (let i = 6; i >= 1; i--) { const d = addD('2026-12-17', -i); R[d] = { date: d, score: 40 + i * 7, zone: 40 + i * 7 >= 67 ? 'green' : 'yellow', parts: { hrv: { v: 50, base: 50, n: 10 } } } }
+      R['2026-12-17'] = { date: '2026-12-17', score: 22, zone: 'red', status: 'ok', hrv: 38, rhr: 66, sleepH: 5.4, advice: '今天降为轻松', parts: { hrv: { v: 38, base: 52, n: 12 }, rhr: { v: 66, base: 60, n: 12 }, sleep: { v: 5.4, need: 8.2, perf: 66 } }, strainPrev: { strain: 11.2 }, flags: ['呼吸频率 17 比平时高（14.6）'] };
+      R['2026-12-16'] = { date: '2026-12-16', score: null, status: 'baseline', baseDays: 2, rhr: 60, parts: { rhr: { v: 60, base: 61, n: 2 } } };
+      S.recovery = R; TAB = 'today'; VIEW = '2026-12-17'; render(); const a = document.querySelector('#app .rc'); const t = a ? a.innerText : '';
+      VIEW = '2026-12-16'; render(); const t2 = (document.querySelector('#app .rc') || {}).innerText || '';
+      S.recovery = {}; VIEW = '2026-12-17'; render(); const none = !document.querySelector('#app .rc');
+      S.recovery = keep; VIEW = TODAY(); render(); return { t, t2, none, bars: a ? a.querySelectorAll('.tr i').length : 0 } });
+    ok('recovery 卡：22% 红、HRV 38 基线 52、静息心率 +6、睡眠 5.4/8.2、7 根趋势条、呼吸频率提示', /22%/.test(rcv.t) && /红/.test(rcv.t) && /基线 52/.test(rcv.t) && /\+6/.test(rcv.t) && /5\.4/.test(rcv.t) && /8\.2/.test(rcv.t) && rcv.bars === 7 && /呼吸频率/.test(rcv.t) && /strain 11\.2/.test(rcv.t), rcv);
+    ok('recovery 卡：红 + 周四 4×4 → 写「换成 Z2」', /换成 Z2/.test(rcv.t), rcv.t);
+    ok('recovery 卡：基线不足写清已有几天；一条 recovery 都没有就不显示', /基线不足/.test(rcv.t2) && /已有 2 天/.test(rcv.t2) && rcv.none, rcv);
     // 2026-12-13：周日晨重不够时，今天页挂了一个红色「数据不够」框；没结论就不显示，趋势页也不用红色
     const vd = await ev(A, () => { const keep = S.days; S.days = {}; VIEW = '2026-12-13'; TAB = 'today'; render(); const a = !!document.querySelector('#app .verdict'); TAB = 'trend'; render(); const b = !!document.querySelector('#app .verdict'), c = /数据不够/.test(document.querySelector('#app').innerText); S.days = keep; TAB = 'today'; VIEW = TODAY(); render(); return { a, b, c } });
     ok('没结论时今天页没有红框、趋势页不标红', !vd.a && !vd.b && vd.c, vd);
