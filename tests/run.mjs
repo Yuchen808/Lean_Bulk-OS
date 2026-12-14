@@ -446,6 +446,27 @@ if (want('tool') && !LIVE) {
     r = await lb('runfix', '2026-12-17', 'hk-2026-12-17_0700', '{"km":6.5,"tm":{"mainKmh":9.5},"restHr":64}');
     const fx = gh.doc().runs.find(x => x.id === 'agent:hk-2026-12-17_0700');
     ok('runfix：改 km、留下 kmWatch 和 4 段快跑、加上跑步机读数', fx && fx.km === 6.5 && Math.abs(fx.kmWatch - 6.985) < .02 && fx.reps.length === 4 && fx.tm.mainKmh === 9.5 && fx.restHr === 64, [fx && fx.km, fx && fx.kmWatch, r.stderr]);
+    // 2026-12-14：早上的 recovery 导出（v3）。放在 LBOS/recovery；inbox 不能把它当跑步收
+    { const R = await import('../tools/recovery.mjs'); const rdir = path.join(tmp, 'rec'), vdir = path.join(tmp, 'vault'); fs.mkdirSync(rdir); fs.mkdirSync(vdir);
+      const mk = (date, hrv, rhr, sleepH) => { const C = { hrt: [], hrv: [], vt: [], vv: [], st: [], se: [], sv: [] }; const bed = R.localMs(R.addDays(date, -1), 23), wake = bed + sleepH * 3600e3;
+        for (let t = bed; t < wake; t += 300e3) { C.hrt.push(new Date(t).toISOString()); C.hrv.push(String(rhr)) }
+        for (let t = bed + 1800e3; t < wake; t += 3600e3) { C.vt.push(new Date(t).toISOString()); C.vv.push(String(hrv)) }
+        C.st.push(new Date(bed).toISOString()); C.se.push(new Date(wake).toISOString()); C.sv.push('核心睡眠');
+        return '# lbos-health v3 recovery\n' + Object.entries(C).map(([k, v]) => '#' + k + '\n' + v.join('\n')).join('\n') };
+      for (let i = 6; i >= 1; i--) { const d = R.addDays('2026-12-18', -i); fs.writeFileSync(path.join(rdir, d + ' 0540.txt'), mk(d, 50 + i, 60, 7.5)) }
+      fs.writeFileSync(path.join(rdir, '2026-12-18 0540.txt'), mk('2026-12-18', 30, 70, 5));
+      fs.writeFileSync(path.join(vdir, '2026-12-18.md'), '---\n日期: 2026-12-18\n睡眠h: \n健身: false\n---\n\n正文\n');
+      fs.writeFileSync(path.join(vdir, '2026-12-17.md'), '---\n睡眠h: 6.5\n---\n');
+      fs.writeFileSync(path.join(hk, '2026-12-18 0541.txt'), mk('2026-12-18', 30, 70, 5));
+      r = await lb('inbox', hk); const nR = gh.doc().runs.filter(x => /2026-12-18/.test(x.id)).length;
+      ok('inbox 不把早上的 recovery 导出当跑步收', nR === 0, r.stdout);
+      r = await lb('recovery', rdir, '--vault', vdir); const rc = gh.doc().recovery || {};
+      ok('lb recovery：7 天都算了，第 7 天有基线、睡 5 小时 + HRV 低 → 红', Object.keys(rc).length === 7 && rc['2026-12-18'].zone === 'red' && rc['2026-12-13'].score == null && rc['2026-12-13'].status === 'baseline', [Object.keys(rc), rc['2026-12-18'], r.stdout, r.stderr]);
+      ok('lb recovery：睡眠h 写进天复盘（空的才填，原来写了的不动）', /睡眠h: 5\n/.test(fs.readFileSync(path.join(vdir, '2026-12-18.md'), 'utf8')) && /睡眠h: 6.5/.test(fs.readFileSync(path.join(vdir, '2026-12-17.md'), 'utf8')) && /正文/.test(fs.readFileSync(path.join(vdir, '2026-12-18.md'), 'utf8')), fs.readFileSync(path.join(vdir, '2026-12-18.md'), 'utf8'));
+      const puts = gh.puts; r = await lb('recovery', rdir, '--vault', vdir);
+      ok('lb recovery：再跑一次不重复写', gh.puts === puts && /都算过了/.test(r.stdout), r.stdout);
+      fs.writeFileSync(path.join(rdir, '2026-12-18 0630.txt'), mk('2026-12-18', 58, 58, 8)); r = await lb('recovery', rdir, '--vault', vdir);
+      ok('lb recovery：同一天 06:30 兜底又导出一份 → 用更晚那份重算', (gh.doc().recovery['2026-12-18'].src === '2026-12-18 0630.txt') && gh.doc().recovery['2026-12-18'].zone !== 'red', [gh.doc().recovery['2026-12-18'], r.stdout]); }
     fs.rmSync(tmp, { recursive: true, force: true });
     // 手机：跑步页、今天页都能画出来
     await sync(A);
@@ -488,6 +509,9 @@ await browser.close(); server.close();
 if (!LIVE && (!ONLY || ONLY === 'unit')) {
   const u = spawnSync(process.execPath, [path.join(ROOT, 'tests', 'unit.mjs')], { encoding: 'utf8' });
   for (const l of u.stdout.split('\n')) if (/^(PASS|FAIL) /.test(l)) out.push(l.replace(/^(PASS|FAIL) /, '$1 合并 · '));
+  const rv = spawnSync(process.execPath, [path.join(ROOT, 'tests', 'recovery.mjs')], { encoding: 'utf8' });
+  for (const l of rv.stdout.split('\n')) if (/^(PASS|FAIL) /.test(l)) out.push(l.replace(/^(PASS|FAIL) /, '$1 recovery · '));
+  if (!rv.stdout.trim()) out.push('FAIL recovery 单元测试没跑起来  ← ' + rv.stderr.slice(0, 300));
 }
 const fails = out.filter(x => x.startsWith('FAIL'));
 console.log(out.join('\n') + `\n\n${out.length - fails.length}/${out.length} PASS` + (LIVE ? '（线上 ' + LIVE + '）' : ''));

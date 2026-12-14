@@ -17,6 +17,7 @@
 //   node tools/lb.mjs runfix 2026-12-14 hk-2026-12-14_2054 '{"km":3.9,"note":"跑步机 7.5 km/h"}'   改已记跑步的几个字段（原 km 存进 kmWatch）
 //   node tools/lb.mjs rmrun 2026-12-17 1217-run
 //   node tools/lb.mjs inbox [文件夹] [--dry]                   收手机快捷指令导出的跑步（默认 iCloud Drive/Shortcuts/LBOS）：没记过的都记进去，按那天的计划判断类型
+//   node tools/lb.mjs recovery [文件夹] [--vault 目录] [--dry]   收早上的 recovery 导出（默认 iCloud Drive/Shortcuts/LBOS/recovery）：打分写进 data.json 的 recovery，睡眠小时写进天复盘 睡眠h
 //   node tools/lb.mjs renex 2026-12-11 'sx:Bulgarian Split Squat' d3h   （课表换动作后把旧记录挪到新 id）
 //   node tools/lb.mjs hrmax 192                               设最大心率（算 4×4 区间和心率区间用）
 //   node tools/lb.mjs backup backups/                        存一份云端快照
@@ -28,6 +29,7 @@ import vm from 'node:vm';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFile as readHr } from './hr.mjs';
+import { parseExport, buildDay, localDate } from './recovery.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ctx = vm.createContext({ console });
@@ -117,6 +119,15 @@ function fmtDay(doc, d) {
   for (const r of (doc.runs || []).filter(x => x.date === d)) lines.push('  ' + fmtRun(r));
   return lines.join('\n');
 }
+function fmtRec(r) {
+  const P = r.parts || {}; const z = k => P[k] && P[k].base != null ? `（基线 ${P[k].base}，${P[k].n} 天）` : '（还没有基线）';
+  const L = [`${r.date} recovery ${r.score != null ? r.score + '%（' + { green: '绿', yellow: '黄', red: '红' }[r.zone] + (r.status === 'partial' ? '，没有 HRV' : '') + '）' : '—（基线不足，已有 ' + (r.baseDays || 0) + ' 天，满 4 天出分）'}`];
+  if (r.sleepH != null) L.push(`  睡眠 ${r.sleepH} h / 需要 ${r.need} h（${P.sleep ? P.sleep.perf : '—'}%）${r.stagesMin ? ' · 深 ' + (r.stagesMin.deep || 0) + ' · REM ' + (r.stagesMin.rem || 0) + ' 分钟' : ''}`); else L.push('  睡眠：没有数据（手表没戴 / 没开睡眠追踪）');
+  L.push(`  HRV ${r.hrv ?? '—'} ms${r.hrv != null ? z('hrv') : ''} · 睡眠静息心率 ${r.rhr ?? '—'}${r.rhr != null ? z('rhr') : ''}${r.resp != null ? ' · 呼吸 ' + r.resp : ''}${r.spo2 != null ? ' · 血氧 ' + r.spo2 + '%' : ''}`);
+  if (r.strainPrev) L.push(`  昨天 strain ${r.strainPrev.strain}（TRIMP ${r.strainPrev.trimp}，心率覆盖 ${r.strainPrev.coverH} h）`);
+  for (const x of r.flags || []) L.push('  注意：' + x); if (r.advice) L.push('  今天：' + r.advice);
+  return L.join('\n');
+}
 // 备份对比：任何一天的体重 / 喝水 / 肌酸 / 维 D / 打勾 / 加餐 / 餐内容 / 训练 比备份少，都算丢
 function audit(cur, bak) {
   const a = plain(K.daySummary(cur)), b = plain(K.daySummary(bak)); const bad = [];
@@ -196,6 +207,7 @@ switch (cmd) {
     const recs = [];
     for (const f of files) {
       const id = 'agent:hk-' + f.replace(/\.txt$/i, '').replace(/[^\w-]+/g, '_'); if (have.has(id)) continue;
+      if (/^\s*#\s*lbos-health\s+v\d+\s+recovery/i.test(fs.readFileSync(path.join(dir, f), 'utf8').slice(0, 200))) continue; // 早上的 recovery 导出归 recovery 命令
       let o; try { o = readHr(path.join(dir, f), {}) } catch (e) { console.log('跳过 ' + f + '：' + e.message); continue }
       if (o.min < 5) { console.log('跳过 ' + f + '：只有 ' + o.min + ' 分钟，不像跑步'); continue }
       const d = new Date(o.start).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
@@ -207,6 +219,38 @@ switch (cmd) {
     if (!recs.length) { console.log('没有新的跑步（' + files.length + ' 个文件都记过了）'); break }
     if (flag('dry')) { console.log('--dry：没写'); break }
     await write(`从快捷指令收 ${recs.length} 次跑步`, doc => { for (const rec of recs) { const i = doc.runs.findIndex(x => x.id === rec.id); if (i >= 0) doc.runs[i] = rec; else doc.runs.push(rec) } return recs.map(r => fmtDay(doc, r.date)).join('\n') });
+    break }
+  // 早上醒来手机自动导出的一晚数据（lbos-health v3 recovery）→ 打分 → data.json 的 recovery[日期]；同一天有好几份就用最晚那份
+  case 'recovery': {
+    const HOME = process.env.USERPROFILE || process.env.HOME || '';
+    const dir = rest[0] || path.join(HOME, 'iCloudDrive', 'iCloud~is~workflow~my~workflows', 'LBOS', 'recovery');
+    const vaultF = flag('vault'); const vault = vaultF && vaultF !== true ? vaultF : path.join(HOME, 'iCloudDrive', 'iCloud~md~obsidian', 'YW_ICloud_知识库', '00 人生OS', 'TRACKING', '天复盘');
+    if (!fs.existsSync(dir)) { console.log('还没有 recovery 导出（找不到 ' + dir + '）'); break }
+    const files = fs.readdirSync(dir).filter(f => /\.txt$/i.test(f)).sort();
+    const { doc } = await get(); const hrmax = (doc.settings && doc.settings.hrmax) || 190; const R = { ...(doc.recovery || {}) };
+    const todo = [];
+    for (const f of files) {
+      let ex; try { ex = parseExport(fs.readFileSync(path.join(dir, f), 'utf8')) } catch (e) { console.log('跳过 ' + f + '：' + e.message); continue }
+      const m = f.match(/(\d{4}-\d{2}-\d{2})/); const last = Math.max(0, ...ex.hr.map(x => x[0]), ...ex.sleep.map(x => x[1]));
+      const d = m ? m[1] : last ? localDate(last) : null; if (!d) { console.log('跳过 ' + f + '：认不出日期'); continue }
+      if (R[d] && R[d].src && R[d].src >= f) continue; // 记过这份或更晚的
+      todo.push([d, f, ex]);
+    }
+    if (!todo.length) { console.log('没有新的 recovery 导出（' + files.length + ' 个文件都算过了）'); break }
+    todo.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
+    const recs = {};
+    for (const [d, f, ex] of todo) { const hist = Object.values(R).filter(x => x && x.date && x.date < d); const rec = buildDay(ex, d, hist, { hrmax, src: f }); R[d] = rec; recs[d] = rec;
+      for (const w of ex.warn) console.log('  注意 ' + f + '：' + w); }
+    for (const d in recs) console.log(fmtRec(recs[d]));
+    if (DRY) { console.log('--dry：没写'); break }
+    await write(`recovery ${Object.keys(recs).join(', ')}`, doc => { doc.recovery = doc.recovery || {}; for (const d in recs) doc.recovery[d] = recs[d]; return '' });
+    // 睡眠小时写进天复盘 frontmatter（只填空的，不覆盖他手写的）
+    for (const d in recs) { const h = recs[d].sleepH; if (h == null) continue; const f = path.join(vault, d + '.md'); if (!fs.existsSync(f)) { console.log('天复盘 ' + d + ' 还没建，睡眠h 没写'); continue }
+      const t = fs.readFileSync(f, 'utf8'); const fm = t.match(/^---\r?\n([\s\S]*?)\r?\n---/); if (!fm) continue;
+      const line = fm[1].match(/^睡眠h:[ \t]*(.*)$/m);
+      if (line && line[1].trim() && line[1].trim() !== 'null') { console.log(`天复盘 ${d} 已经有 睡眠h ${line[1].trim()}，不动`); continue }
+      const nf = line ? fm[1].replace(/^睡眠h:[ \t]*.*$/m, '睡眠h: ' + h) : fm[1] + '\n睡眠h: ' + h;
+      fs.writeFileSync(f, t.replace(fm[1], nf)); console.log(`天复盘 ${d}：睡眠h = ${h}`) }
     break }
   // 改一次已记的跑步的几个字段（不重读文件、不丢心率分析）：跑步机读数修正手表估的距离、加备注 / 估算；原来的 km 存进 kmWatch
   case 'runfix': {
