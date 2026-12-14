@@ -463,10 +463,21 @@ if (want('tool') && !LIVE) {
       r = await lb('recovery', rdir, '--vault', vdir); const rc = gh.doc().recovery || {};
       ok('lb recovery：7 天都算了，第 7 天有基线、睡 5 小时 + HRV 低 → 红', Object.keys(rc).length === 7 && rc['2026-12-18'].zone === 'red' && rc['2026-12-13'].score == null && rc['2026-12-13'].status === 'baseline', [Object.keys(rc), rc['2026-12-18'], r.stdout, r.stderr]);
       ok('lb recovery：睡眠h 写进天复盘（空的才填，原来写了的不动）', /睡眠h: 5\n/.test(fs.readFileSync(path.join(vdir, '2026-12-18.md'), 'utf8')) && /睡眠h: 6.5/.test(fs.readFileSync(path.join(vdir, '2026-12-17.md'), 'utf8')) && /正文/.test(fs.readFileSync(path.join(vdir, '2026-12-18.md'), 'utf8')), fs.readFileSync(path.join(vdir, '2026-12-18.md'), 'utf8'));
-      const puts = gh.puts; r = await lb('recovery', rdir, '--vault', vdir);
+      const puts = gh.puts; let puts0; r = await lb('recovery', rdir, '--vault', vdir);
       ok('lb recovery：再跑一次不重复写', gh.puts === puts && /都算过了/.test(r.stdout), r.stdout);
       fs.writeFileSync(path.join(rdir, '2026-12-18 0630.txt'), mk('2026-12-18', 58, 58, 8)); r = await lb('recovery', rdir, '--vault', vdir);
-      ok('lb recovery：同一天 06:30 兜底又导出一份 → 用更晚那份重算', (gh.doc().recovery['2026-12-18'].src === '2026-12-18 0630.txt') && gh.doc().recovery['2026-12-18'].zone !== 'red', [gh.doc().recovery['2026-12-18'], r.stdout]); }
+      ok('lb recovery：同一天 06:30 兜底又导出一份 → 用更晚那份重算', (gh.doc().recovery['2026-12-18'].src === '2026-12-18 0630.txt') && gh.doc().recovery['2026-12-18'].zone !== 'red', [gh.doc().recovery['2026-12-18'], r.stdout]);
+      // 回填：一份文件 3 晚（12-19 已有每天的记录不能盖），只补 12-20、12-21；之后 12-21 早上的导出照样能盖掉回填的
+      const bf = [12, 19, 20, 21].slice(1).map(n => mk('2026-12-' + n, 55, 59, 7.5).split('\n'));
+      const col = {}; for (const L of bf) { let cur; for (const l of L.slice(1)) { if (l.startsWith('#')) { cur = l.slice(1); col[cur] = col[cur] || []; continue } if (l) col[cur].push(l) } }
+      fs.writeFileSync(path.join(rdir, '2026-12-19 0540.txt'), mk('2026-12-19', 60, 57, 8)); await lb('recovery', rdir, '--vault', vdir);
+      const keep19 = gh.doc().recovery['2026-12-19'].src;
+      fs.writeFileSync(path.join(rdir, 'LBOS backfill 2026-12-21 2200.txt'), '# lbos-health v3 recovery\n' + Object.entries(col).map(([k, v]) => '#' + k + '\n' + v.join('\n')).join('\n'));
+      r = await lb('recovery', rdir, '--vault', vdir); let rr = gh.doc().recovery;
+      ok('lb recovery 回填：补上没记录的晚上，不盖掉已有的', rr['2026-12-20'] && rr['2026-12-21'] && /backfill/.test(rr['2026-12-20'].src) && rr['2026-12-19'].src === keep19, [Object.keys(rr), r.stdout, r.stderr]);
+      fs.writeFileSync(path.join(rdir, '2026-12-21 0540.txt'), mk('2026-12-21', 40, 66, 6)); r = await lb('recovery', rdir, '--vault', vdir); rr = gh.doc().recovery;
+      ok('lb recovery：当天早上的导出盖掉回填算的那天', rr['2026-12-21'].src === '2026-12-21 0540.txt', [rr['2026-12-21'], r.stdout]);
+      puts0 = gh.puts; r = await lb('recovery', rdir, '--vault', vdir); ok('lb recovery 回填：再跑不重复写', gh.puts === puts0, r.stdout); }
     fs.rmSync(tmp, { recursive: true, force: true });
     // 手机：跑步页、今天页都能画出来
     await sync(A);
