@@ -427,6 +427,14 @@ if (want('tool') && !LIVE) {
       const v2 = ['# lbos-health v2', ...Object.entries(col).flatMap(([k, v]) => ['#' + k, ...v])].join('\n');
       const a = summarize(parseText(L.join('\n'), 'a.txt'), { reps: 4 }), b = summarize(parseText(v2, 'b.txt'), { reps: 4 });
       ok('快捷指令 v2 按列导出：和 v1 逐行导出算出来一样', JSON.stringify(a) === JSON.stringify(b) && a.reps.length === 4, [a.km, b.km]);
+      // 2026-12-14 真机：跑前走路的距离和跑步连成一段，平时心率几分钟一条 → 算成 62 分钟、断档 30 分钟；要裁到体能训练（逐秒心率）那段
+      { const T = Date.parse('2026-12-14T19:18:00Z'), W = ['# lbos-health v1'];
+        for (let s = -2400; s < 0; s += 400) W.push('hr,' + new Date(T + s * 1000).toISOString() + ',80');
+        for (let s = -2400; s < 0; s += 240) W.push('dist,' + new Date(T + s * 1000).toISOString() + ',' + new Date(T + (s + 200) * 1000).toISOString() + ',0.12,km');
+        for (let s = 0; s < 1800; s += 1) W.push('hr,' + new Date(T + s * 1000).toISOString() + ',148');
+        for (let s = 0; s < 1800; s += 60) W.push('dist,' + new Date(T + s * 1000).toISOString() + ',' + new Date(T + (s + 60) * 1000).toISOString() + ',0.16,km');
+        const w = summarize(parseText(W.join('\n'), 'w.txt'));
+        ok('快捷指令：跑前走路连成一段时，只留逐秒心率那 30 分钟（4.8 km、平均 148、没有断档）', Math.abs(w.min - 30) < 1 && Math.abs(w.km - 4.8) < .05 && w.hr === 148 && !w.gapS, w) }
       let bad = ''; try { parseText('#hrt\n2026-12-17T07:00:00Z\n#hrv\n', 'c.txt') } catch (e) { bad = e.message }
       ok('快捷指令 v2：时间和心率条数对不上时报错，不悄悄错位', /对不上/.test(bad), bad) }
     r = await lb('inbox', hk);

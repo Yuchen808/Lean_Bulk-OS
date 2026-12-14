@@ -71,6 +71,16 @@ function parseHealth(txt) {
     const lo = run[0][0] - 60e3, hi = run[run.length - 1][1] + 60e3;
     ds.splice(0, ds.length, ...run); const keep = hr.filter(([ms]) => ms >= lo && ms <= hi); hr.splice(0, hr.length, ...keep);
     if (!hr.length) throw new Error('跑步那段时间里没有心率');
+    // 2026-12-14 真机：距离段会把跑前走路连进来（跑 32 分钟被算成 62 分钟、心率断 30 分钟）。体能训练开着时心率是逐秒的，
+    // 平时几分钟一条：取心率间隔都 ≤ 120 秒的最长一段当作这次训练，距离按时间比例裁到同一窗口
+    let b0 = 0, b1 = 0, s0 = 0;
+    for (let i = 1; i < hr.length; i++) { if (hr[i][0] - hr[i - 1][0] > 120e3) s0 = i; if (i - s0 > b1 - b0) { b0 = s0; b1 = i } }
+    if (b1 - b0 >= 60 && b1 - b0 + 1 < hr.length) {
+      const w0 = hr[b0][0], w1 = hr[b1][0];
+      hr.splice(0, hr.length, ...hr.slice(b0, b1 + 1));
+      const clip = ds.flatMap(([a, b, v]) => { const x = Math.max(a, w0), y = Math.min(b, w1); return y > x ? [[x, y, v * (y - x) / (b - a)]] : [] });
+      ds.splice(0, ds.length, ...clip);
+    }
   }
   const cum = []; let s = 0; for (const [a, b, v] of ds) { cum.push([a, s]); s += v; cum.push([b, s]) }
   const dAt = ms => { if (!cum.length) return null; if (ms <= cum[0][0]) return 0;
