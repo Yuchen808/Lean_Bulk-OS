@@ -27,8 +27,28 @@ export function parseText(txt, name = '') {
       ll: [num((m[1].match(/lat="([^"]+)"/) || [])[1]), num((m[1].match(/lon="([^"]+)"/) || [])[1])] }), true);
     return r;
   }
+  if (/^\s*#\s*(hrt|hrv)\s*$/m.test(txt)) return parseHealth(columnsToRows(txt));
   if (/^\s*(#\s*lbos-health|hr,\d{4}-)/m.test(txt)) return parseHealth(txt);
   return parseCsv(txt);
+}
+// 快捷指令 v2（不用循环，几秒导完）：按列导出，#hrt 时间 / #hrv 心率 / #ds #de 距离起止 / #dv 距离 / #du 单位（可省，默认 km），一行一个值，同一节内顺序一一对应
+function columnsToRows(txt) {
+  const col = {}; let cur = null;
+  for (const raw of txt.split(/\r?\n/)) {
+    const l = raw.trim(); if (!l) continue;
+    const h = l.match(/^#\s*(hrt|hrv|ds|de|dv|du)\s*$/i);
+    if (h) { cur = h[1].toLowerCase(); col[cur] = col[cur] || []; continue }
+    if (l.startsWith('#')) { cur = null; continue }
+    if (cur) col[cur].push(l);
+  }
+  const hrt = col.hrt || [], hrv = col.hrv || [];
+  if (hrt.length !== hrv.length) throw new Error(`心率时间 ${hrt.length} 条，心率值 ${hrv.length} 条，对不上`);
+  const ds = col.ds || [], de = col.de || [], dv = col.dv || [], du = col.du || [];
+  if (ds.length !== de.length || ds.length !== dv.length) throw new Error(`距离起 ${ds.length} / 止 ${de.length} / 值 ${dv.length} 条，对不上`);
+  const out = ['# lbos-health v1'];
+  hrt.forEach((t, i) => out.push(`hr,${t},${hrv[i]}`));
+  ds.forEach((a, i) => out.push(`dist,${a},${de[i]},${dv[i]},${du[i] || du[0] || 'km'}`));
+  return out.join('\n');
 }
 // 快捷指令导出：心率点 + 距离段 → 逐点 {t, hr, d}（每段距离按时间线性摊开）
 function parseHealth(txt) {

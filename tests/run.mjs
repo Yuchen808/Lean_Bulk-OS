@@ -419,7 +419,16 @@ if (want('tool') && !LIVE) {
       // 同一窗口里混进跑前的力量训练（只有心率）和走去健身房（300 m 距离），要被裁掉
       for (let tt = -3600; tt < -1200; tt += 5) L.push('hr,' + new Date(t0 + tt * 1000).toISOString() + ',110');
       for (let tt = -900; tt < -600; tt += 30) L.push('dist,' + new Date(t0 + tt * 1000).toISOString() + ',' + new Date(t0 + (tt + 30) * 1000).toISOString() + ',30,m');
-      fs.writeFileSync(path.join(hk, '2026-12-17 0700.txt'), L.join('\n')) }
+      fs.writeFileSync(path.join(hk, '2026-12-17 0700.txt'), L.join('\n'));
+      // 2026-12-14：v1 用循环逐条写，几千条心率要几分钟、后台会被掐；v2 按列导出（#hrt/#hrv/#ds/#de/#dv），结果必须和 v1 一样
+      const { parseText, summarize } = await import('../tools/hr.mjs');
+      const col = { hrt: [], hrv: [], ds: [], de: [], dv: [], du: [] };
+      for (const l of L) { const c = l.split(','); if (c[0] === 'hr') { col.hrt.push(c[1]); col.hrv.push(c[2]) } if (c[0] === 'dist') { col.ds.push(c[1]); col.de.push(c[2]); col.dv.push(c[3]); col.du.push(c[4]) } }
+      const v2 = ['# lbos-health v2', ...Object.entries(col).flatMap(([k, v]) => ['#' + k, ...v])].join('\n');
+      const a = summarize(parseText(L.join('\n'), 'a.txt'), { reps: 4 }), b = summarize(parseText(v2, 'b.txt'), { reps: 4 });
+      ok('快捷指令 v2 按列导出：和 v1 逐行导出算出来一样', JSON.stringify(a) === JSON.stringify(b) && a.reps.length === 4, [a.km, b.km]);
+      let bad = ''; try { parseText('#hrt\n2026-12-17T07:00:00Z\n#hrv\n', 'c.txt') } catch (e) { bad = e.message }
+      ok('快捷指令 v2：时间和心率条数对不上时报错，不悄悄错位', /对不上/.test(bad), bad) }
     r = await lb('inbox', hk);
     const hr4 = gh.doc().runs.find(x => x.id === 'agent:hk-2026-12-17_0700');
     ok('快捷指令导出：自动认成周四 4×4，找到 4 段快跑（每段约 912 m）、心率恢复、30 秒断档；跑前的力量训练和走路被裁掉', hr4 && hr4.kind === 'int' && hr4.src === 'health' && hr4.min > 39 && hr4.min < 42 && Math.abs(hr4.km - 6.985) < .02 && hr4.reps.length === 4 && hr4.reps.every(x => Math.abs(x.km - .912) < .01 && x.hrr > 10) && hr4.gapS === 30, [hr4, r.stdout, r.stderr]);
