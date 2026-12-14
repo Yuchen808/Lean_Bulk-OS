@@ -410,6 +410,21 @@ if (want('tool') && !LIVE) {
     r = await lb('run', '2026-12-15', '--file', ft, '--id', 't-run3');
     const r3 = gh.doc().runs.find(x => x.id === 'agent:t-run3');
     ok('工具：读 TCX（20 分钟、3.36 km、平均 141）', r3 && r3.kind === 'easy' && r3.min === 20 && Math.abs(r3.km - 3.36) < 0.01 && r3.hr === 141, [r3, r.stderr]);
+    // 2026-12-14：Apple Watch + H10，手机快捷指令把健康里的心率 / 距离存成 lbos-health 文本，inbox 自动收
+    const hk = path.join(tmp, 'hk'); fs.mkdirSync(hk);
+    { const t0 = Date.parse('2026-12-17T07:00:00Z'), L = ['# lbos-health v1']; let s = 0, h = 120;
+      const seg = [[600, 2.5, 130], ...[0, 1, 2, 3].flatMap(k => [[240, 3.8, 170], ...(k < 3 ? [[180, 2.2, 135]] : [])]), [300, 2.2, 125]];
+      for (const [len, v, H] of seg) { for (let i = 0; i < len; i += 5) { const tt = s + i; h += (H - h) * .15; if (!(tt > 1500 && tt < 1530)) L.push('hr,' + new Date(t0 + tt * 1000).toISOString() + ',' + Math.round(h)) }
+        for (let i = 0; i < len; i += 10) L.push('dist,' + new Date(t0 + (s + i) * 1000).toISOString() + ',' + new Date(t0 + (s + i + 10) * 1000).toISOString() + ',' + (v * 10 / 1000).toFixed(4) + ',km'); s += len }
+      // 同一窗口里混进跑前的力量训练（只有心率）和走去健身房（300 m 距离），要被裁掉
+      for (let tt = -3600; tt < -1200; tt += 5) L.push('hr,' + new Date(t0 + tt * 1000).toISOString() + ',110');
+      for (let tt = -900; tt < -600; tt += 30) L.push('dist,' + new Date(t0 + tt * 1000).toISOString() + ',' + new Date(t0 + (tt + 30) * 1000).toISOString() + ',30,m');
+      fs.writeFileSync(path.join(hk, '2026-12-17 0700.txt'), L.join('\n')) }
+    r = await lb('inbox', hk);
+    const hr4 = gh.doc().runs.find(x => x.id === 'agent:hk-2026-12-17_0700');
+    ok('快捷指令导出：自动认成周四 4×4，找到 4 段快跑（每段约 912 m）、心率恢复、30 秒断档；跑前的力量训练和走路被裁掉', hr4 && hr4.kind === 'int' && hr4.src === 'health' && hr4.min > 39 && hr4.min < 42 && Math.abs(hr4.km - 6.985) < .02 && hr4.reps.length === 4 && hr4.reps.every(x => Math.abs(x.km - .912) < .01 && x.hrr > 10) && hr4.gapS === 30, [hr4, r.stdout, r.stderr]);
+    const nRuns = gh.doc().runs.length; r = await lb('inbox', hk);
+    ok('快捷指令导出：再收一次不会重复记', gh.doc().runs.length === nRuns && /都记过了/.test(r.stdout), r.stdout);
     fs.rmSync(tmp, { recursive: true, force: true });
     // 手机：跑步页、今天页都能画出来
     await sync(A);

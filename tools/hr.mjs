@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // 跑步心率文件 → 一条跑步记录的摘要（给 tools/lb.mjs run --file 用，也可以单独跑来看）。
 // 认得：Polar Flow 导出的 CSV（上面一行摘要 + 下面逐秒 "Sample rate,Time,HR (bpm),…,Distances (m)"）、TCX、带心率扩展的 GPX，
-// 以及任何有「时间 / 心率（/ 距离）」列的 CSV。
+// 以及任何有「时间 / 心率（/ 距离）」列的 CSV，
+// 以及 iPhone 快捷指令从「健康」导出的 lbos-health 文本（Apple Watch + H10）：
+//   hr,<ISO 时间>,<bpm>                                一行一个心率点
+//   dist,<ISO 开始>,<ISO 结束>,<数值>,<单位 km|m|mi>    一行一段距离
 //
 //   node tools/hr.mjs run.csv                 摘要：时长、距离、配速、平均 / 最高心率、各心率区间分钟数
 //   node tools/hr.mjs run.tcx --reps 4        另外找出 4 段 4 分钟快跑：每段后 2 分钟的平均心率、最高心率、配速
@@ -24,7 +27,37 @@ export function parseText(txt, name = '') {
       ll: [num((m[1].match(/lat="([^"]+)"/) || [])[1]), num((m[1].match(/lon="([^"]+)"/) || [])[1])] }), true);
     return r;
   }
+  if (/^\s*(#\s*lbos-health|hr,\d{4}-)/m.test(txt)) return parseHealth(txt);
   return parseCsv(txt);
+}
+// 快捷指令导出：心率点 + 距离段 → 逐点 {t, hr, d}（每段距离按时间线性摊开）
+function parseHealth(txt) {
+  const hr = [], ds = [];
+  for (const l of txt.split(/\r?\n/)) {
+    const c = l.split(',').map(x => x.trim());
+    if (c[0] === 'hr') { const ms = Date.parse(c[1]), v = num(c[2]); if (Number.isFinite(ms) && v) hr.push([ms, v]) }
+    else if (c[0] === 'dist') {
+      const a = Date.parse(c[1]), b = Date.parse(c[2]); let v = num(c[3]); const u = (c[4] || 'km').toLowerCase();
+      if (!Number.isFinite(a) || !Number.isFinite(b) || v == null) continue;
+      v *= u.startsWith('mi') ? 1609.344 : u === 'm' ? 1 : 1000; ds.push([a, Math.max(b, a + 1), v]);
+    }
+  }
+  if (!hr.length) throw new Error('快捷指令文件里没有心率（hr,…）行');
+  hr.sort((a, b) => a[0] - b[0]); ds.sort((a, b) => a[0] - b[0]);
+  // 导出窗口可能混进同一天的力量训练 / 走路：距离按「隔 5 分钟以上就断开」分段，只留距离最多的那段（= 跑步），心率也裁到这段 ±60 秒
+  if (ds.length) {
+    const cl = [[ds[0]]]; for (const x of ds.slice(1)) { const last = cl[cl.length - 1]; if (x[0] - last[last.length - 1][1] > 300e3) cl.push([x]); else last.push(x) }
+    const run = cl.reduce((a, b) => b.reduce((s, x) => s + x[2], 0) > a.reduce((s, x) => s + x[2], 0) ? b : a);
+    const lo = run[0][0] - 60e3, hi = run[run.length - 1][1] + 60e3;
+    ds.splice(0, ds.length, ...run); const keep = hr.filter(([ms]) => ms >= lo && ms <= hi); hr.splice(0, hr.length, ...keep);
+    if (!hr.length) throw new Error('跑步那段时间里没有心率');
+  }
+  const cum = []; let s = 0; for (const [a, b, v] of ds) { cum.push([a, s]); s += v; cum.push([b, s]) }
+  const dAt = ms => { if (!cum.length) return null; if (ms <= cum[0][0]) return 0;
+    for (let i = 1; i < cum.length; i++) if (ms <= cum[i][0]) { const [t0, d0] = cum[i - 1], [t1, d1] = cum[i]; return d0 + (d1 - d0) * ((ms - t0) / ((t1 - t0) || 1)) }
+    return s };
+  const t0 = hr[0][0];
+  return { start: new Date(t0).toISOString(), pts: hr.map(([ms, v]) => ({ t: (ms - t0) / 1000, hr: v, d: dAt(ms) })) };
 }
 function parseXml(txt, re, pick, gpx) {
   const pts = []; let m, t0 = null, start = null, d = 0, prev = null;
@@ -74,7 +107,10 @@ function findReps(pts, n, len = 240) {
   const pick = [];
   for (let k = 0; k < n; k++) { let best = null; for (const c of cand) if (!pick.some(p => Math.abs(p - c[0]) < len + 120) && (!best || c[1] > best[1])) best = c; if (!best) break; pick.push(best[0]) }
   return pick.sort((a, b) => a - b).map(s => { const st = stats(pts, s + 120, s + len), whole = stats(pts, s, s + len); const d = hasD ? distAt(pts, s + len) - distAt(pts, s) : null;
-    return { at: r1(s / 60), min: len / 60, hr: st.hr ? Math.round(st.hr) : null, hrMax: whole.hrMax, km: d != null ? Math.round(d) / 1000 : null } });
+    // 心率恢复：这段结束时的心率 − 结束后 60 秒的心率（越大 = 恢复越快）
+    const at = x => { let b = null; for (const p of pts) { if (p.hr == null) continue; if (Math.abs(p.t - x) <= 15 && (!b || Math.abs(p.t - x) < Math.abs(b.t - x))) b = p } return b ? b.hr : null };
+    const h0 = at(s + len), h1 = at(s + len + 60);
+    return { at: r1(s / 60), min: len / 60, hr: st.hr ? Math.round(st.hr) : null, hrMax: whole.hrMax, km: d != null ? Math.round(d) / 1000 : null, hrr: h0 && h1 ? Math.round(h0 - h1) : null } });
 }
 
 export function summarize(parsed, { reps = 0, hrmax = null } = {}) {
@@ -88,6 +124,10 @@ export function summarize(parsed, { reps = 0, hrmax = null } = {}) {
     for (let i = 0; i < pts.length - 1; i++) { const h = pts[i].hr; if (h == null) continue; const f = h / M; const k = f >= .9 ? 4 : f >= .8 ? 3 : f >= .7 ? 2 : f >= .6 ? 1 : f >= .5 ? 0 : -1; if (k >= 0) z[k] += pts[i + 1].t - pts[i].t }
     out.zones = z.map(s => r1(s / 60)); out.zoneBase = M }
   if (reps) out.reps = findReps(pts, reps);
+  // 数据能不能信：心率断档（相邻两点隔超过 20 秒）、乱跳（5 秒内变化超过 25）
+  let gap = 0, spikes = 0; const hs = pts.filter(p => p.hr != null && p.hr >= 30);
+  for (let i = 1; i < hs.length; i++) { const dt = hs[i].t - hs[i - 1].t; if (dt > 20) gap += dt; else if (dt <= 5 && Math.abs(hs[i].hr - hs[i - 1].hr) > 25) spikes++ }
+  if (gap >= 20) out.gapS = Math.round(gap); if (spikes) out.spikes = spikes;
   return out;
 }
 export function readFile(f, opt) { return summarize(parseText(fs.readFileSync(f, 'utf8'), f), opt) }
