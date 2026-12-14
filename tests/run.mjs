@@ -442,9 +442,15 @@ if (want('tool') && !LIVE) {
     ok('快捷指令导出：自动认成周四 4×4，找到 4 段快跑（每段约 912 m）、心率恢复、30 秒断档；跑前的力量训练和走路被裁掉', hr4 && hr4.kind === 'int' && hr4.src === 'health' && hr4.min > 39 && hr4.min < 42 && Math.abs(hr4.km - 6.985) < .02 && hr4.reps.length === 4 && hr4.reps.every(x => Math.abs(x.km - .912) < .01 && x.hrr > 10) && hr4.gapS === 30, [hr4, r.stdout, r.stderr]);
     const nRuns = gh.doc().runs.length; r = await lb('inbox', hk);
     ok('快捷指令导出：再收一次不会重复记', gh.doc().runs.length === nRuns && /都记过了/.test(r.stdout), r.stdout);
+    // 2026-12-14：手表室内估的距离偏多 → runfix 用跑步机读数改 km，原值进 kmWatch，心率分析不丢
+    r = await lb('runfix', '2026-12-17', 'hk-2026-12-17_0700', '{"km":6.5,"tm":{"mainKmh":9.5},"restHr":64}');
+    const fx = gh.doc().runs.find(x => x.id === 'agent:hk-2026-12-17_0700');
+    ok('runfix：改 km、留下 kmWatch 和 4 段快跑、加上跑步机读数', fx && fx.km === 6.5 && Math.abs(fx.kmWatch - 6.985) < .02 && fx.reps.length === 4 && fx.tm.mainKmh === 9.5 && fx.restHr === 64, [fx && fx.km, fx && fx.kmWatch, r.stderr]);
     fs.rmSync(tmp, { recursive: true, force: true });
     // 手机：跑步页、今天页都能画出来
     await sync(A);
+    const keep = await ev(A, () => { const x = (S.runs || []).find(r => r.id === 'agent:hk-2026-12-17_0700'); return x && { km: x.km, kmWatch: x.kmWatch, tm: x.tm } });
+    ok('手机同步后跑步机读数和 kmWatch 不丢', keep && keep.km === 6.5 && keep.kmWatch && keep.tm && keep.tm.mainKmh === 9.5, keep);
     const view = await ev(A, () => { TAB = 'run'; render(); const t = document.querySelector('#app').innerText; VIEW = '2026-12-17'; TAB = 'today'; render(); const t2 = document.querySelector('#app').innerText; return { t, t2, n: (S.runs || []).length } });
     ok('手机跑步页：拉到跑步记录、画出 4×4 和计划', view.n >= 3 && /4×4/.test(view.t) && /第 \d+ \/ 21 周/.test(view.t) && /快跑段/.test(view.t), view.t.slice(0, 400));
     ok('手机今天页：周四显示 4×4 卡片和已记', /4×4 间歇/.test(view.t2) && /已记/.test(view.t2), view.t2.slice(0, 300));

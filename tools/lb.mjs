@@ -14,6 +14,7 @@
 //   node tools/lb.mjs session 2026-12-10 D2 '{"d2a":[[40,8],[40,8],[40,7]],"d2h":{"L":[[10,12]],"R":[[10,11]]}}' --id 1210-t --name "Full Body B"
 //   node tools/lb.mjs run 2026-12-17 --file run.csv --id 1217-run      跑步：读 Polar CSV / TCX / GPX，按那天的计划判断类型（4×4 自动找 4 段快跑）
 //   node tools/lb.mjs run 2026-12-17 '{"min":43,"km":7.2,"hr":158,"hrMax":184}' --id 1217-run   没有文件（只有截图）就直接写数字；--kind easy|int|long|test|race 覆盖类型，--note 备注
+//   node tools/lb.mjs runfix 2026-12-14 hk-2026-12-14_2054 '{"km":3.9,"note":"跑步机 7.5 km/h"}'   改已记跑步的几个字段（原 km 存进 kmWatch）
 //   node tools/lb.mjs rmrun 2026-12-17 1217-run
 //   node tools/lb.mjs inbox [文件夹] [--dry]                   收手机快捷指令导出的跑步（默认 iCloud Drive/Shortcuts/LBOS）：没记过的都记进去，按那天的计划判断类型
 //   node tools/lb.mjs renex 2026-12-11 'sx:Bulgarian Split Squat' d3h   （课表换动作后把旧记录挪到新 id）
@@ -206,6 +207,14 @@ switch (cmd) {
     if (!recs.length) { console.log('没有新的跑步（' + files.length + ' 个文件都记过了）'); break }
     if (flag('dry')) { console.log('--dry：没写'); break }
     await write(`从快捷指令收 ${recs.length} 次跑步`, doc => { for (const rec of recs) { const i = doc.runs.findIndex(x => x.id === rec.id); if (i >= 0) doc.runs[i] = rec; else doc.runs.push(rec) } return recs.map(r => fmtDay(doc, r.date)).join('\n') });
+    break }
+  // 改一次已记的跑步的几个字段（不重读文件、不丢心率分析）：跑步机读数修正手表估的距离、加备注 / 估算；原来的 km 存进 kmWatch
+  case 'runfix': {
+    const [d, rid, js] = rest; if (!isDate(d)) die('日期格式要 YYYY-MM-DD：' + d); if (!rid) die('要给跑步的 id');
+    const o = parseJ(js, '跑步修正'); const id = rid.startsWith('agent:') ? rid : 'agent:' + rid;
+    for (const f of ['min', 'km', 'hr', 'hrMax']) if (o[f] != null && !(typeof o[f] === 'number' && o[f] >= 0)) die(f + ' 要是数字：' + o[f]);
+    await write(`修正 ${d} 跑步 ${id}`, doc => { const r = doc.runs.find(x => x.id === id && x.date === d); if (!r) die('找不到这次跑步：' + d + ' ' + id);
+      if (o.km != null && r.km != null && r.kmWatch == null && r.km !== o.km) r.kmWatch = r.km; Object.assign(r, o); return fmtDay(doc, d) });
     break }
   case 'rmrun': { const [d, id] = rest; await write(`删掉 ${d} 跑步 ${id}`, doc => { const n = doc.runs.length; doc.runs = doc.runs.filter(x => !(x.date === d && (x.id === id || x.id === 'agent:' + id))); if (doc.runs.length === n) die('这天没有 id 为 ' + id + ' 的跑步'); return fmtDay(doc, d) }); break }
   // 换动作 id（课表改名后把旧记录挪过去，进度接着算）：renex DATE 旧id 新id
