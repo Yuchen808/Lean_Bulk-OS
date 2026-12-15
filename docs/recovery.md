@@ -52,6 +52,6 @@
 
 ## 四、数据怎么流
 
-醒来（iOS 睡眠「起床时」自动化，06:30 兜底）→ 快捷指令「LBOS Recovery」把过去 2 天心率、过去 1 天 HRV / 静息心率 / 睡眠 / 呼吸 / 温度 / 血氧按列存成 `LBOS/recovery/yyyy-MM-dd HHmm.txt`（`# lbos-health v3 recovery`）→ iCloud 同步到电脑 → Windows 任务 `LBOS Recovery`（05:15–07:45 每 5 分钟，开机补跑）跑 `lb.mjs recovery` → 云端 data.json 的 `recovery[日期]` + 天复盘 `睡眠h` → 手机 app 今天页的 recovery 卡。
+醒来（iOS 睡眠「起床时」自动化，05:45 兜底）→ 快捷指令「LBOS Recovery」把过去 2 天心率、过去 1 天 HRV / 静息心率 / 睡眠 / 呼吸 / 温度 / 血氧按列存成 `LBOS/recovery/yyyy-MM-dd HHmm.txt`（`# lbos-health v3 recovery`）→ iCloud 同步到电脑 → Windows 任务 `LBOS Recovery`（05:15–07:45 每 5 分钟，开机补跑）跑 `lb.mjs recovery` → 云端 data.json 的 `recovery[日期]` + 天复盘 `睡眠h` → 手机 app 今天页的 recovery 卡。
 
 同一天有好几份导出时用文件名最晚那份重算。私人健康数据只进私有仓库 Lean_Bulk-Data，不进这个公开仓库。
