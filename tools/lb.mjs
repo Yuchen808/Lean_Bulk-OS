@@ -17,7 +17,7 @@
 //   node tools/lb.mjs runfix 2026-12-14 hk-2026-12-14_2054 '{"km":3.9,"note":"跑步机 7.5 km/h"}'   改已记跑步的几个字段（原 km 存进 kmWatch）
 //   node tools/lb.mjs rmrun 2026-12-17 1217-run
 //   node tools/lb.mjs inbox [文件夹] [--dry]                   收手机快捷指令导出的跑步（默认 iCloud Drive/Shortcuts/LBOS）：没记过的都记进去，按那天的计划判断类型
-//   node tools/lb.mjs recovery [文件夹] [--vault 目录] [--dry]   收早上的 recovery 导出（默认 iCloud Drive/Shortcuts/LBOS/recovery）：打分写进 data.json 的 recovery，睡眠小时写进天复盘 睡眠h
+//   node tools/lb.mjs recovery [文件夹] [--vault 目录] [--redo] [--dry]   --redo = 改了算法后按原文件全部重算   收早上的 recovery 导出（默认 iCloud Drive/Shortcuts/LBOS/recovery）：打分写进 data.json 的 recovery，睡眠小时写进天复盘 睡眠h
 //   node tools/lb.mjs renex 2026-12-11 'sx:Bulgarian Split Squat' d3h   （课表换动作后把旧记录挪到新 id）
 //   node tools/lb.mjs hrmax 192                               设最大心率（算 4×4 区间和心率区间用）
 //   node tools/lb.mjs backup backups/                        存一份云端快照
@@ -125,7 +125,7 @@ function fmtRec(r) {
   if (r.sleepH != null) L.push(`  睡眠 ${r.sleepH} h / 需要 ${r.need} h（${P.sleep ? P.sleep.perf : '—'}%）${r.stagesMin ? ' · 深 ' + (r.stagesMin.deep || 0) + ' · REM ' + (r.stagesMin.rem || 0) + ' 分钟' : ''}`); else L.push('  睡眠：没有数据（手表没戴 / 没开睡眠追踪）');
   L.push(`  HRV ${r.hrv ?? '—'} ms${r.hrv != null ? z('hrv') : ''} · 睡眠静息心率 ${r.rhr ?? '—'}${r.rhr != null ? z('rhr') : ''}${r.resp != null ? ' · 呼吸 ' + r.resp : ''}${r.spo2 != null ? ' · 血氧 ' + r.spo2 + '%' : ''}`);
   if (r.strainPrev) L.push(`  昨天 strain ${r.strainPrev.strain}（TRIMP ${r.strainPrev.trimp}，心率覆盖 ${r.strainPrev.coverH} h）`);
-  for (const x of r.flags || []) L.push('  注意：' + x); if (r.advice) L.push('  今天：' + r.advice);
+  if (r.lowData) L.push('  ' + r.lowData); for (const x of r.flags || []) L.push('  注意：' + x); if (r.advice) L.push('  今天：' + r.advice);
   return L.join('\n');
 }
 // 备份对比：任何一天的体重 / 喝水 / 肌酸 / 维 D / 打勾 / 加餐 / 餐内容 / 训练 比备份少，都算丢
@@ -223,11 +223,12 @@ switch (cmd) {
   // 早上醒来手机自动导出的一晚数据（lbos-health v3 recovery）→ 打分 → data.json 的 recovery[日期]；同一天有好几份就用最晚那份
   case 'recovery': {
     const HOME = process.env.USERPROFILE || process.env.HOME || '';
-    const dir = rest[0] || path.join(HOME, 'iCloudDrive', 'iCloud~is~workflow~my~workflows', 'LBOS', 'recovery');
+    const dir = (rest[0] && !rest[0].startsWith('--') ? rest[0] : null) || path.join(HOME, 'iCloudDrive', 'iCloud~is~workflow~my~workflows', 'LBOS', 'recovery');
     const vaultF = flag('vault'); const vault = vaultF && vaultF !== true ? vaultF : path.join(HOME, 'iCloudDrive', 'iCloud~md~obsidian', 'YW_ICloud_知识库', '00 人生OS', 'TRACKING', '天复盘');
     if (!fs.existsSync(dir)) { console.log('还没有 recovery 导出（找不到 ' + dir + '）'); break }
     const files = fs.readdirSync(dir).filter(f => /\.txt$/i.test(f)).sort();
     const { doc } = await get(); const hrmax = (doc.settings && doc.settings.hrmax) || 190; const R = { ...(doc.recovery || {}) };
+    const REDO = !!flag('redo'); if (REDO) for (const d in R) if (R[d] && R[d].src && fs.existsSync(path.join(dir, R[d].src.replace(/ \d{4}-\d{2}-\d{2}$/, '')))) delete R[d]; // --redo：算法改了，按原文件全部重算
     const todo = [];
     for (const f of files) {
       let ex; try { ex = parseExport(fs.readFileSync(path.join(dir, f), 'utf8')) } catch (e) { console.log('跳过 ' + f + '：' + e.message); continue }
@@ -246,7 +247,7 @@ switch (cmd) {
     if (!todo.length) { console.log('没有新的 recovery 导出（' + files.length + ' 个文件都算过了）'); break }
     todo.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
     const recs = {};
-    for (const [d, f, ex] of todo) { const hist = Object.values(R).filter(x => x && x.date && x.date < d); const rec = buildDay(ex, d, hist, { hrmax, src: f }); R[d] = rec; recs[d] = rec;
+    for (const [d, f, ex] of todo) { if (/backfill|回填/i.test(f) && R[d] && R[d].src && !/backfill|回填/i.test(R[d].src)) continue; const hist = Object.values(R).filter(x => x && x.date && x.date < d); const rec = buildDay(ex, d, hist, { hrmax, src: f }); R[d] = rec; recs[d] = rec;
       for (const w of ex.warn) console.log('  注意 ' + f + '：' + w); }
     for (const d in recs) console.log(fmtRec(recs[d]));
     if (DRY) { console.log('--dry：没写'); break }

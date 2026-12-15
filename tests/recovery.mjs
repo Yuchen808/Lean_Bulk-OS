@@ -73,6 +73,11 @@ const hist = []; for (let i = 1; i <= 10; i++) { const d = R.addDays('2026-12-15
 { const n = R.sleepNeed({ sleepH: 6, need: 8 }, 14);
   ok('睡眠需要量：昨天 strain 14 + 前一晚欠 2h → 8 + 0.6 + 1 = 9.6h', n.need === 9.6 && n.why.length === 2, n); }
 
+{ const a = R.score({ date: '2026-12-15', hrv: 46, rhr: 61, sleepH: 7.3, hrvN: 1 }, hist), b = R.score({ date: '2026-12-15', hrv: 46, rhr: 61, sleepH: 7.3, hrvN: 8 }, hist);
+  ok('HRV 只有 1 个点：z 减半、分数更靠中间、标 lowData', Math.abs(a.score - 50) < Math.abs(b.score - 50) && /只量到 1 次/.test(a.lowData) && !b.lowData, [a.score, b.score, a.lowData]); }
+{ const z = R.score({ date: '2026-12-15', hrv: 49.5, sleepH: 7.0 }, hist);
+  ok('只是 HRV 略低（约 −0.65 个标准差）、睡眠正常 → 黄，不是红（12/15 实测）', z.zone === 'yellow', z); }
+
 // 4. strain
 { const ex = R.parseExport(night('2026-12-15')); const s = R.strain(ex.hr, '2026-12-14', { rhr: 58, hrmax: 192 });
   ok('strain：30 分钟 165 的训练 + 白天 75 → 有分，0–21 之间', s && s.strain > 5 && s.strain < 14, s);

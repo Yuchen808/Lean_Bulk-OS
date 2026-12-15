@@ -142,6 +142,8 @@ export function strain(hr, date, { rhr = 60, hrmax = 190 } = {}) {
 // hist = 以前每天的 nightMetrics（含 date），取今天之前 30 天当基线；每项至少 4 天才算（WHOOP 头 4 天也是灰的）
 export const W = { hrv: 0.6, rhr: 0.2, sleep: 0.2 }; // 我们的推断：WHOOP 说 HRV 占大头，静息心率和睡眠信息和 HRV 重叠多
 export const SLEEP_BASE_H = 8;
+// 分数 = Φ(SPREAD × 加权 z)。2026-12-15 从 1.25 改成 0.8：各项都低 1 个标准差才进红区（≈21），只低 0.65 是黄
+export const SPREAD = 0.8;
 const Phi = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2);
   const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p };
 export function baseline(hist, date, key, tf = x => x) {
@@ -162,7 +164,9 @@ export function score(today, hist, { prevStrain = null } = {}) {
   const z = {};
   const bH = baseline(hist, today.date, 'hrv', Math.log), bR = baseline(hist, today.date, 'rhr');
   if (today.hrv != null) { out.parts.hrv = { v: today.hrv, base: bH.n ? r1(Math.exp(bH.mean)) : null, n: bH.n };
-    if (bH.n >= 4) z.hrv = clip((Math.log(today.hrv) - bH.mean) / Math.max(bH.sd || 0, 0.10), -3, 3) }
+    if (bH.n >= 4) { z.hrv = clip((Math.log(today.hrv) - bH.mean) / Math.max(bH.sd || 0, 0.10), -3, 3);
+      // 一晚 HRV 少于 3 个点：偶然性大，z 减半并标出来（2026-12-15：一晚只有 2 个点就判了红）
+      if (today.hrvN != null && today.hrvN < 3) { z.hrv /= 2; if (today.hrvN <= 1) out.lowData = `HRV 昨晚只量到 ${today.hrvN} 次，今天的分数参考价值低` } /* Series 9 一晚通常只量 2 次，2 次就天天提示没意义，只在 ≤1 次时说 */ } }
   if (today.rhr != null) { out.parts.rhr = { v: today.rhr, base: bR.n ? r1(bR.mean) : null, n: bR.n };
     if (bR.n >= 4) z.rhr = clip(-(today.rhr - bR.mean) / Math.max(bR.sd || 0, 2), -3, 3) }
   if (today.sleepH != null) { const perf = today.sleepH / need; out.parts.sleep = { v: today.sleepH, need, perf: Math.round(perf * 100) };
@@ -175,7 +179,7 @@ export function score(today, hist, { prevStrain = null } = {}) {
   const bB = baseline(hist, today.date, 'resp'); if (today.resp != null && bB.n >= 4) { const zb = (today.resp - bB.mean) / Math.max(bB.sd || 0, 0.5); if (zb > 2) { s -= 0.5; out.flags.push(`呼吸频率 ${today.resp} 比平时高（${r1(bB.mean)}）`) } }
   const bT = baseline(hist, today.date, 'temp'); if (today.temp != null && bT.n >= 4 && today.temp - bT.mean > 0.5) { s -= 0.5; out.flags.push(`手腕温度高了 ${r1(today.temp - bT.mean)}°C`) }
   if (today.spo2 != null && today.spo2 < 94) out.flags.push(`血氧 ${today.spo2}% 偏低`);
-  out.score = Math.round(clip(100 * Phi(s * 1.25), 1, 99));
+  out.score = Math.round(clip(100 * Phi(s * SPREAD), 1, 99));
   out.zone = out.score >= 67 ? 'green' : out.score >= 34 ? 'yellow' : 'red';
   out.status = z.hrv != null ? 'ok' : 'partial'; // partial = 没有 HRV，只靠静息心率 + 睡眠
   out.advice = ADVICE[out.zone];
