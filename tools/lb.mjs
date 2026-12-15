@@ -233,7 +233,7 @@ switch (cmd) {
       let ex; try { ex = parseExport(fs.readFileSync(path.join(dir, f), 'utf8')) } catch (e) { console.log('跳过 ' + f + '：' + e.message); continue }
       // 回填（文件名带 backfill / 回填）：一份文件里有很多晚，每个有睡眠或夜里心率的日子都算；只填还没有记录的天，不盖掉每天早上的
       if (/backfill|回填/i.test(f)) { const ds = [...new Set([...ex.sleep.filter(x => x[2] !== 'inbed' && x[2] !== 'awake').map(x => localDate(x[1])), ...ex.hr.filter(([ms]) => { const h = +new Date(ms).toLocaleString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }); return h >= 1 && h < 5 }).map(x => localDate(x[0]))])].sort();
-        for (const d of ds) if (!R[d]) todo.push([d, f + ' ' + d, ex]); continue }
+        for (const d of ds) if (!R[d] || /backfill|回填/i.test(R[d].src || '') && R[d].src < f + ' ' + d) todo.push([d, f + ' ' + d, ex]); continue }
       const m = f.match(/(\d{4}-\d{2}-\d{2})/); const last = Math.max(0, ...ex.hr.map(x => x[0]), ...ex.sleep.map(x => x[1]));
       const d = m ? m[1] : last ? localDate(last) : null; if (!d) { console.log('跳过 ' + f + '：认不出日期'); continue }
       if (R[d] && R[d].src && !/backfill|回填/i.test(R[d].src) && R[d].src >= f) continue; // 记过这份或更晚的（回填算出来的会被当天早上的导出盖掉）
