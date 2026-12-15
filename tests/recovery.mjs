@@ -48,7 +48,7 @@ ok('阶段名：英文和数字代码', R.stage('Core') === 'core' && R.stage('R
 { const m = R.nightMetrics(R.parseExport(night('2026-12-15', { noSleep: true })), '2026-12-15');
   ok('没开睡眠追踪：没有睡眠小时，静息心率按 00:00–05:30 估', m.sleepH == null && m.sleepGuess && m.rhr != null, m); }
 { const ex = R.parseExport(night('2026-12-15', { noWatch: true })); const m = R.nightMetrics(ex, '2026-12-15'); const s = R.score(m, []);
-  ok('手表没戴：什么都没有，不出分也不报错', m.rhr == null && m.sleepH == null && m.hrv == null && s.score == null, [m, s]); }
+  ok('手表没戴：什么都没有，不出分、标 nodata（不说基线不足）', m.rhr == null && m.sleepH == null && m.hrv == null && s.score == null && s.status === 'nodata', [m, s]); }
 { let e = ''; try { R.parseExport('#hrt\n2026-12-15T00:00:00Z') } catch (x) { e = x.message } ok('不是 lbos-health 导出：报错', /不是 lbos-health/.test(e), e) }
 { const ex = R.parseExport('# lbos-health v3 recovery\n#vt\n2026-12-15T01:00:00Z\n2026-12-15T02:00:00Z\n#vv\n50\n#hrt\n#hrv');
   ok('时间和值条数对不上：丢掉这一项并提示，不错位', ex.hrv.length === 0 && ex.warn.some(w => /对不上/.test(w)), ex.warn); }

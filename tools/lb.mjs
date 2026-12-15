@@ -121,7 +121,7 @@ function fmtDay(doc, d) {
 }
 function fmtRec(r) {
   const P = r.parts || {}; const z = k => P[k] && P[k].base != null ? `（基线 ${P[k].base}，${P[k].n} 天）` : '（还没有基线）';
-  const L = [`${r.date} recovery ${r.score != null ? r.score + '%（' + { green: '绿', yellow: '黄', red: '红' }[r.zone] + (r.status === 'partial' ? '，没有 HRV' : '') + '）' : '—（基线不足，已有 ' + (r.baseDays || 0) + ' 天，满 4 天出分）'}`];
+  const L = [`${r.date} recovery ${r.score != null ? r.score + '%（' + { green: '绿', yellow: '黄', red: '红' }[r.zone] + (r.status === 'partial' ? '，没有 HRV' : '') + '）' : (r.status === 'nodata' ? '—（这晚没有数据）' : '—（基线不足，已有 ' + (r.baseDays || 0) + ' 天，满 4 天出分）')}`];
   if (r.sleepH != null) L.push(`  睡眠 ${r.sleepH} h / 需要 ${r.need} h（${P.sleep ? P.sleep.perf : '—'}%）${r.stagesMin ? ' · 深 ' + (r.stagesMin.deep || 0) + ' · REM ' + (r.stagesMin.rem || 0) + ' 分钟' : ''}`); else L.push('  睡眠：没有数据（手表没戴 / 没开睡眠追踪）');
   L.push(`  HRV ${r.hrv ?? '—'} ms${r.hrv != null ? z('hrv') : ''} · 睡眠静息心率 ${r.rhr ?? '—'}${r.rhr != null ? z('rhr') : ''}${r.resp != null ? ' · 呼吸 ' + r.resp : ''}${r.spo2 != null ? ' · 血氧 ' + r.spo2 + '%' : ''}`);
   if (r.strainPrev) L.push(`  昨天 strain ${r.strainPrev.strain}（TRIMP ${r.strainPrev.trimp}，心率覆盖 ${r.strainPrev.coverH} h）`);
@@ -239,6 +239,10 @@ switch (cmd) {
       if (R[d] && R[d].src && !/backfill|回填/i.test(R[d].src) && R[d].src >= f) continue; // 记过这份或更晚的（回填算出来的会被当天早上的导出盖掉）
       todo.push([d, f, ex]);
     }
+    // 回填补进了更早的天：之前因为「基线不足」没出分的天，用它自己的文件重算一次
+    if (todo.length) { const lo = todo.reduce((m, x) => x[0] < m ? x[0] : m, '9999');
+      for (const d in R) { const x = R[d]; if (!x || x.score != null || d <= lo || todo.some(t => t[0] === d) || !x.src || /backfill|回填/i.test(x.src)) continue;
+        const fp = path.join(dir, x.src); if (fs.existsSync(fp)) { try { todo.push([d, x.src, parseExport(fs.readFileSync(fp, 'utf8'))]) } catch {} } } }
     if (!todo.length) { console.log('没有新的 recovery 导出（' + files.length + ' 个文件都算过了）'); break }
     todo.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
     const recs = {};

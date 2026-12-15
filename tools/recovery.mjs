@@ -169,6 +169,7 @@ export function score(today, hist, { prevStrain = null } = {}) {
     z.sleep = clip((perf - 0.85) / 0.10, -3, 1.5) } // 睡眠表现不需要基线，和需要量比
   for (const k in z) out.parts[k].z = r2(z[k]);
   const keys = Object.keys(z).filter(k => k !== 'sleep'); // 至少要有一项生理指标（HRV 或静息心率）过了基线才出分
+  if (today.hrv == null && today.rhr == null) { out.score = null; out.status = 'nodata'; return out }
   if (!keys.length) { out.score = null; out.status = 'baseline'; out.baseDays = Math.max(bH.n, bR.n); return out }
   let s = 0, w = 0; for (const k in z) { s += W[k] * z[k]; w += W[k] } s /= w;
   const bB = baseline(hist, today.date, 'resp'); if (today.resp != null && bB.n >= 4) { const zb = (today.resp - bB.mean) / Math.max(bB.sd || 0, 0.5); if (zb > 2) { s -= 0.5; out.flags.push(`呼吸频率 ${today.resp} 比平时高（${r1(bB.mean)}）`) } }

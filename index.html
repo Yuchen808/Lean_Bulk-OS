@@ -435,6 +435,7 @@ function vRecovery(s){
   if(r.score!=null){h+=`<div class="row" style="margin-top:6px;align-items:baseline"><span class="big num">${r.score}%</span><span class="sub"><span class="zone z-${r.zone}"></span>${ZN[r.zone]}${r.status==='partial'?' · 没有 HRV':''}</span></div>`;
     const rp=runPlan(s);let adv=r.advice||'';if(rp&&rp.kind==='int'&&r.zone==='red')adv='今天的 '+rp.t+' 换成 Z2 30 分钟，或休息';
     if(adv)h+=`<div class="sub" style="margin-top:2px;color:var(--ink)">${adv}</div>`}
+  else if(r.status==='nodata')h+=`<div class="mid" style="margin-top:4px">昨晚没有数据</div><div class="sub" style="margin-top:2px">手表没戴，或没开睡眠追踪。</div>`;
   else h+=`<div class="mid" style="margin-top:4px">基线不足</div><div class="sub" style="margin-top:2px">已有 ${r.baseDays||0} 天，满 4 天出分。先看原始值。</div>`;
   for(const f of r.flags||[])h+=`<div class="sub" style="margin-top:4px;color:#E5484D">${f}</div>`;
   const hv=P.hrv,rh=P.rhr,sl=P.sleep;
