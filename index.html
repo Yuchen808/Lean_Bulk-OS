@@ -71,14 +71,19 @@ button.ghost{border-color:transparent;color:var(--muted);padding:6px 8px}
 .bar{height:6px;background:var(--rule);border-radius:3px;overflow:hidden;margin-top:8px;position:relative}
 .bar i{display:block;height:100%;background:var(--ink);border-radius:3px}
 .bar b{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--muted)}
-.rc .zone{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle}
-.rc .z-green{background:#2DA44E}.rc .z-yellow{background:#E8A800}.rc .z-red{background:#E5484D}
-.rc .tr{display:flex;align-items:flex-end;gap:6px;height:48px;margin-top:12px}
+.rc{--zg:#1f8a3b;--zy:#b7791f;--zr:#e5352b}
+@media (prefers-color-scheme: dark){.rc{--zg:#34c759;--zy:#e0a43a;--zr:#ff3b30}}
+/* 2026-12-15 Emil 版：卡片只用黑白灰；颜色只在分区刻度上（淡），黑色竖线标今天的位置 */
+.rc .sw{position:relative;margin-top:14px}
+.rc .scale{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--zr) 0 33%,var(--zy) 33% 67%,var(--zg) 67% 100%);opacity:.28}
+.rc .mark{position:absolute;top:-4px;width:2px;height:12px;border-radius:1px;background:var(--ink);transform:translateX(-1px)}
+.rc .tr{display:flex;align-items:flex-end;gap:6px;height:44px;margin-top:14px}
 .rc .tr div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
-.rc .tr i{display:block;border-radius:2px;min-height:2px;opacity:.35}
-.rc .tr .on i{opacity:1}
-.rc .tr i.z-none{background:var(--rule2)}
-.rc .trl{display:flex;gap:6px;margin-top:3px}.rc .trl span{flex:1;text-align:center;font-size:10.5px;color:var(--soft)}
+.rc .tr i{display:block;border-radius:2px;min-height:2px;background:var(--rule2)}
+.rc .tr .on i{background:var(--ink)}
+.rc .tr i.z-none{background:var(--rule)}
+.rc .trl{display:flex;gap:6px;margin-top:4px}.rc .trl span{flex:1;text-align:center;font-size:10.5px;color:var(--soft)}
+.rc .trl span.on{color:var(--ink);font-weight:600}
 .rc .stats .v{font-size:17px;font-weight:650}
 .verdict{border-color:var(--accent)}
 .verdict .lbl{color:var(--accent)}
@@ -432,9 +437,10 @@ function vRecovery(s){
   if(!r){return s===TODAY()?h+`</div><div class="sub" style="margin-top:6px">还没收到今早的数据。手机「LBOS Recovery」跑过之后，电脑 5 分钟内算好。</div></div>`:''}
   const P=r.parts||{};const n=Math.max((P.hrv&&P.hrv.n)||0,(P.rhr&&P.rhr.n)||0);
   h+=`<span class="sub num">${r.score!=null?'基线 '+n+' 天':''}</span></div>`;
-  if(r.score!=null){h+=`<div class="row" style="margin-top:6px;align-items:baseline"><span class="big num">${r.score}%</span><span class="sub"><span class="zone z-${r.zone}"></span>${ZN[r.zone]}${r.status==='partial'?' · 没有 HRV':''}</span></div>`;
+  if(r.score!=null){h+=`<div class="row" style="margin-top:8px;align-items:baseline;gap:8px"><span class="big num">${r.score}</span><span class="sub num">/ 100</span><span style="margin-left:auto;font-size:13px;font-weight:600">${ZN[r.zone]}区${r.status==='partial'?'<span class="sub" style="font-weight:400"> · 没有 HRV</span>':''}</span></div>`+
+      `<div class="sw"><div class="scale"></div><div class="mark" style="left:${Math.max(1,Math.min(99,r.score))}%"></div></div>`;
     const rp=runPlan(s);let adv=r.advice||'';if(rp&&rp.kind==='int'&&r.zone==='red')adv='今天的 '+rp.t+' 换成 Z2 30 分钟，或休息';
-    if(adv)h+=`<div class="sub" style="margin-top:2px;color:var(--ink)">${adv}</div>`}
+    if(adv)h+=`<div class="sub" style="margin-top:12px;color:var(--ink)">${adv}</div>`}
   else if(r.status==='nodata')h+=`<div class="mid" style="margin-top:4px">昨晚没有数据</div><div class="sub" style="margin-top:2px">手表没戴，或没开睡眠追踪。</div>`;
   else h+=`<div class="mid" style="margin-top:4px">基线不足</div><div class="sub" style="margin-top:2px">已有 ${r.baseDays||0} 天，满 4 天出分。先看原始值。</div>`;
   if(r.lowData)h+=`<div class="sub" style="margin-top:4px">${r.lowData}</div>`;
@@ -447,9 +453,9 @@ function vRecovery(s){
   // 7 天趋势：今天实色，之前淡；没分的天画一道底线
   const ds=[];for(let i=6;i>=0;i--)ds.push(addD(s,-i));
   if(ds.some(d=>R[d]&&R[d].score!=null)){
-    h+=`<div class="tr">${ds.map(d=>{const x=R[d];const v=x&&x.score!=null?x.score:null;return `<div class="${d===s?'on':''}"><i class="${v!=null?'z-'+x.zone:'z-none'}" style="height:${v!=null?Math.max(6,v):6}%"></i></div>`}).join('')}</div>`+
-      `<div class="trl">${ds.map(d=>`<span>${WD[parse(d).getDay()]}</span>`).join('')}</div>`}
-  if(r.strainPrev)h+=`<div class="sub num" style="margin-top:8px">昨天 strain ${fx(r.strainPrev.strain)} / 21</div>`;
+    h+=`<div class="tr">${ds.map(d=>{const x=R[d];const v=x&&x.score!=null?x.score:null;return `<div class="${d===s?'on':''}"><i class="${v!=null?'':'z-none'}" style="height:${v!=null?Math.max(6,v):6}%"></i></div>`}).join('')}</div>`+
+      `<div class="trl">${ds.map(d=>`<span class="${d===s?'on':''}">${WD[parse(d).getDay()]}</span>`).join('')}</div>`}
+  if(r.strainPrev)h+=`<div class="sub num" style="margin-top:10px;font-size:12px;color:var(--soft)">昨天 strain ${fx(r.strainPrev.strain)} / 21</div>`;
   return h+`</div>`;
 }
 function macroGoal(){const k=S.settings.kcal,p=S.settings.prot,f=S.settings.fat||Math.round(k*0.22/9);return{f,c:Math.round((k-p*4-f*9)/4)}}

@@ -494,8 +494,8 @@ if (want('tool') && !LIVE) {
       S.recovery = R; TAB = 'today'; VIEW = '2026-12-17'; render(); const a = document.querySelector('#app .rc'); const t = a ? a.innerText : '';
       VIEW = '2026-12-16'; render(); const t2 = (document.querySelector('#app .rc') || {}).innerText || '';
       S.recovery = {}; VIEW = '2026-12-17'; render(); const none = !document.querySelector('#app .rc');
-      S.recovery = keep; VIEW = TODAY(); render(); return { t, t2, none, bars: a ? a.querySelectorAll('.tr i').length : 0 } });
-    ok('recovery 卡：22% 红、HRV 38 基线 52、静息心率 +6、睡眠 5.4/8.2、7 根趋势条、呼吸频率提示', /22%/.test(rcv.t) && /红/.test(rcv.t) && /基线 52/.test(rcv.t) && /\+6/.test(rcv.t) && /5\.4/.test(rcv.t) && /8\.2/.test(rcv.t) && rcv.bars === 7 && /呼吸频率/.test(rcv.t) && /strain 11\.2/.test(rcv.t), rcv);
+      S.recovery = keep; VIEW = TODAY(); render(); return { t, t2, none, bars: a ? a.querySelectorAll('.tr i').length : 0, mark: !!(a && a.querySelector('.sw .mark')) } });
+    ok('recovery 卡：22 / 100 红区、分区刻度、HRV 38 基线 52、静息心率 +6、睡眠 5.4/8.2、7 根趋势条、呼吸频率提示', /22\s*\/ 100/.test(rcv.t) && /红区/.test(rcv.t) && rcv.mark && /基线 52/.test(rcv.t) && /\+6/.test(rcv.t) && /5\.4/.test(rcv.t) && /8\.2/.test(rcv.t) && rcv.bars === 7 && /呼吸频率/.test(rcv.t) && /strain 11\.2/.test(rcv.t), rcv);
     ok('recovery 卡：红 + 周四 4×4 → 写「换成 Z2」', /换成 Z2/.test(rcv.t), rcv.t);
     ok('recovery 卡：基线不足写清已有几天；一条 recovery 都没有就不显示', /基线不足/.test(rcv.t2) && /已有 2 天/.test(rcv.t2) && rcv.none, rcv);
     // 2026-12-13：周日晨重不够时，今天页挂了一个红色「数据不够」框；没结论就不显示，趋势页也不用红色
