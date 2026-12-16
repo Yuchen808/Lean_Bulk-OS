@@ -625,7 +625,7 @@ function vRun(){
       return `<button data-a="rw" data-v="${n}" aria-label="第 ${n} 周" class="${n===w?'on':''}${n<cw?' past':''}${n===cw?' cur':''}${n===RUN_WEEKS.length?' race':''}" style="${ph?'margin-left:5px;':''}"><i style="height:${Math.round(18+30*weekMin(i)/mx)}px"></i></button>`}).join('')}</div>
     <div class="wh"><div class="whl"><span class="mid num" style="font-size:17px">第 ${w} / 21 周</span> <span class="sub">${runPhase(w)}</span></div>
     ${w!==cw?`<button class="ghost" data-a="rw" data-v="${cw}">回到本周</button>`:`<span class="sub num">${m0.slice(5).replace('-','/')} – ${addD(m0,6).slice(5).replace('-','/')}</span>`}</div>
-    <div class="rlist${RWSWAP?' swap':''}">${[0,3,6].map(k=>runRow(addD(m0,k),today,M)).join('')}</div></div>`;
+    <div class="rlist${RWSWAP?' swap':''}">${Object.keys(RUN_SLOT).map(d=>(+d+6)%7).sort((x,y)=>x-y).map(k=>runRow(addD(m0,k),today,M)).join('')}</div></div>`;
   RWSWAP=false;
   // 进步：两个数，有数据才画线
   const ints=(S.runs||[]).filter(r=>r.kind==='int'&&repAvg(r)),sp=ints.filter(r=>repAvg(r).kmh).map(r=>[r.date,repAvg(r).kmh]);

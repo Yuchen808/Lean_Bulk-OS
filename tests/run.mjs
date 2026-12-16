@@ -389,13 +389,13 @@ if (want('tool') && !LIVE) {
     const csv = 'Name,Sport,Date,Start time,Duration,Total distance (km),Average heart rate (bpm)\nYW,RUNNING,17-12-2026,07:02:11,00:43:00,9.1,150\n\nSample rate,Time,HR (bpm),Speed (km/h),Pace (min/km),Cadence,Altitude (m),Stride length (m),Distances (m),Temperatures (C),Power (W)\n' + rows.join('\n');
     const f = path.join(tmp, 'polar_4x4.csv'); fs.writeFileSync(f, csv);
     r = await lb('hrmax', '190');
-    r = await lb('run', '2026-12-17', '--file', f, '--id', 't-run');
+    r = await lb('run', '2026-12-23', '--file', f, '--id', 't-run');
     const run = gh.doc().runs.find(x => x.id === 'agent:t-run');
     ok('工具：读 Polar CSV，按计划认成 4×4', run && run.kind === 'int' && run.reps && run.reps.length === 4 && Math.abs(run.min - 43) < 0.2, [run, r.stderr]);
     ok('工具：4 段快跑找对位置（第 10 / 17 / 24 / 31 分钟起）', run && run.reps.map(x => Math.round(x.at)).join() === '10,17,24,31', run && run.reps);
     ok('工具：快跑段心率取后 2 分钟、配速对', run && run.reps[0].hr === 176 && run.reps[3].hr === 179 && Math.abs(run.reps[0].km - 0.9) < 0.01, run && run.reps);
     ok('工具：心率区间按设置的最大心率', run && run.zoneBase === 190 && run.zones.length === 5, run && [run.zoneBase, run.zones]);
-    r = await lb('run', '2026-12-17', '--file', f, '--id', 't-run');
+    r = await lb('run', '2026-12-23', '--file', f, '--id', 't-run');
     ok('工具：同一次跑步跑两次只有一条', gh.doc().runs.filter(x => x.id === 'agent:t-run').length === 1 && /无变化/.test(r.stdout), r.stdout);
     r = await lb('run', '2026-12-20', '{"min":35,"km":5.6,"hr":142}', '--id', 't-run2');
     const r2 = gh.doc().runs.find(x => x.id === 'agent:t-run2');
@@ -412,14 +412,14 @@ if (want('tool') && !LIVE) {
     ok('工具：读 TCX（20 分钟、3.36 km、平均 141）', r3 && r3.kind === 'easy' && r3.min === 20 && Math.abs(r3.km - 3.36) < 0.01 && r3.hr === 141, [r3, r.stderr]);
     // 2026-12-14：Apple Watch + H10，手机快捷指令把健康里的心率 / 距离存成 lbos-health 文本，inbox 自动收
     const hk = path.join(tmp, 'hk'); fs.mkdirSync(hk);
-    { const t0 = Date.parse('2026-12-17T07:00:00Z'), L = ['# lbos-health v1']; let s = 0, h = 120;
+    { const t0 = Date.parse('2026-12-23T07:00:00Z'), L = ['# lbos-health v1']; let s = 0, h = 120;
       const seg = [[600, 2.5, 130], ...[0, 1, 2, 3].flatMap(k => [[240, 3.8, 170], ...(k < 3 ? [[180, 2.2, 135]] : [])]), [300, 2.2, 125]];
       for (const [len, v, H] of seg) { for (let i = 0; i < len; i += 5) { const tt = s + i; h += (H - h) * .15; if (!(tt > 1500 && tt < 1530)) L.push('hr,' + new Date(t0 + tt * 1000).toISOString() + ',' + Math.round(h)) }
         for (let i = 0; i < len; i += 10) L.push('dist,' + new Date(t0 + (s + i) * 1000).toISOString() + ',' + new Date(t0 + (s + i + 10) * 1000).toISOString() + ',' + (v * 10 / 1000).toFixed(4) + ',km'); s += len }
       // 同一窗口里混进跑前的力量训练（只有心率）和走去健身房（300 m 距离），要被裁掉
       for (let tt = -3600; tt < -1200; tt += 5) L.push('hr,' + new Date(t0 + tt * 1000).toISOString() + ',110');
       for (let tt = -900; tt < -600; tt += 30) L.push('dist,' + new Date(t0 + tt * 1000).toISOString() + ',' + new Date(t0 + (tt + 30) * 1000).toISOString() + ',30,m');
-      fs.writeFileSync(path.join(hk, '2026-12-17 0700.txt'), L.join('\n'));
+      fs.writeFileSync(path.join(hk, '2026-12-23 0700.txt'), L.join('\n'));
       // 2026-12-14：v1 用循环逐条写，几千条心率要几分钟、后台会被掐；v2 按列导出（#hrt/#hrv/#ds/#de/#dv），结果必须和 v1 一样
       const { parseText, summarize } = await import('../tools/hr.mjs');
       const col = { hrt: [], hrv: [], ds: [], de: [], dv: [], du: [] };
@@ -435,16 +435,16 @@ if (want('tool') && !LIVE) {
         for (let s = 0; s < 1800; s += 60) W.push('dist,' + new Date(T + s * 1000).toISOString() + ',' + new Date(T + (s + 60) * 1000).toISOString() + ',0.16,km');
         const w = summarize(parseText(W.join('\n'), 'w.txt'));
         ok('快捷指令：跑前走路连成一段时，只留逐秒心率那 30 分钟（4.8 km、平均 148、没有断档）', Math.abs(w.min - 30) < 1 && Math.abs(w.km - 4.8) < .05 && w.hr === 148 && !w.gapS, w) }
-      let bad = ''; try { parseText('#hrt\n2026-12-17T07:00:00Z\n#hrv\n', 'c.txt') } catch (e) { bad = e.message }
+      let bad = ''; try { parseText('#hrt\n2026-12-23T07:00:00Z\n#hrv\n', 'c.txt') } catch (e) { bad = e.message }
       ok('快捷指令 v2：时间和心率条数对不上时报错，不悄悄错位', /对不上/.test(bad), bad) }
     r = await lb('inbox', hk);
-    const hr4 = gh.doc().runs.find(x => x.id === 'agent:hk-2026-12-17_0700');
-    ok('快捷指令导出：自动认成周四 4×4，找到 4 段快跑（每段约 912 m）、心率恢复、30 秒断档；跑前的力量训练和走路被裁掉', hr4 && hr4.kind === 'int' && hr4.src === 'health' && hr4.min > 39 && hr4.min < 42 && Math.abs(hr4.km - 6.985) < .02 && hr4.reps.length === 4 && hr4.reps.every(x => Math.abs(x.km - .912) < .01 && x.hrr > 10) && hr4.gapS === 30, [hr4, r.stdout, r.stderr]);
+    const hr4 = gh.doc().runs.find(x => x.id === 'agent:hk-2026-12-23_0700');
+    ok('快捷指令导出：自动认成周三 4×4，找到 4 段快跑（每段约 912 m）、心率恢复、30 秒断档；跑前的力量训练和走路被裁掉', hr4 && hr4.kind === 'int' && hr4.src === 'health' && hr4.min > 39 && hr4.min < 42 && Math.abs(hr4.km - 6.985) < .02 && hr4.reps.length === 4 && hr4.reps.every(x => Math.abs(x.km - .912) < .01 && x.hrr > 10) && hr4.gapS === 30, [hr4, r.stdout, r.stderr]);
     const nRuns = gh.doc().runs.length; r = await lb('inbox', hk);
     ok('快捷指令导出：再收一次不会重复记', gh.doc().runs.length === nRuns && /都记过了/.test(r.stdout), r.stdout);
     // 2026-12-14：手表室内估的距离偏多 → runfix 用跑步机读数改 km，原值进 kmWatch，心率分析不丢
-    r = await lb('runfix', '2026-12-17', 'hk-2026-12-17_0700', '{"km":6.5,"tm":{"mainKmh":9.5},"restHr":64}');
-    const fx = gh.doc().runs.find(x => x.id === 'agent:hk-2026-12-17_0700');
+    r = await lb('runfix', '2026-12-23', 'hk-2026-12-23_0700', '{"km":6.5,"tm":{"mainKmh":9.5},"restHr":64}');
+    const fx = gh.doc().runs.find(x => x.id === 'agent:hk-2026-12-23_0700');
     ok('runfix：改 km、留下 kmWatch 和 4 段快跑、加上跑步机读数', fx && fx.km === 6.5 && Math.abs(fx.kmWatch - 6.985) < .02 && fx.reps.length === 4 && fx.tm.mainKmh === 9.5 && fx.restHr === 64, [fx && fx.km, fx && fx.kmWatch, r.stderr]);
     // 2026-12-14：早上的 recovery 导出（v3）。放在 LBOS/recovery；inbox 不能把它当跑步收
     { const R = await import('../tools/recovery.mjs'); const rdir = path.join(tmp, 'rec'), vdir = path.join(tmp, 'vault'); fs.mkdirSync(rdir); fs.mkdirSync(vdir);
@@ -481,22 +481,22 @@ if (want('tool') && !LIVE) {
     fs.rmSync(tmp, { recursive: true, force: true });
     // 手机：跑步页、今天页都能画出来
     await sync(A);
-    const keep = await ev(A, () => { const x = (S.runs || []).find(r => r.id === 'agent:hk-2026-12-17_0700'); return x && { km: x.km, kmWatch: x.kmWatch, tm: x.tm } });
+    const keep = await ev(A, () => { const x = (S.runs || []).find(r => r.id === 'agent:hk-2026-12-23_0700'); return x && { km: x.km, kmWatch: x.kmWatch, tm: x.tm } });
     ok('手机同步后跑步机读数和 kmWatch 不丢', keep && keep.km === 6.5 && keep.kmWatch && keep.tm && keep.tm.mainKmh === 9.5, keep);
-    const view = await ev(A, () => { TAB = 'run'; render(); const t = document.querySelector('#app').innerText; VIEW = '2026-12-17'; TAB = 'today'; render(); const t2 = document.querySelector('#app').innerText; return { t, t2, n: (S.runs || []).length } });
+    const view = await ev(A, () => { TAB = 'run'; render(); const t = document.querySelector('#app').innerText; VIEW = '2026-12-23'; TAB = 'today'; render(); const t2 = document.querySelector('#app').innerText; return { t, t2, n: (S.runs || []).length } });
     ok('手机跑步页：拉到跑步记录、画出 4×4 和计划', view.n >= 3 && /4×4/.test(view.t) && /第 \d+ \/ 21 周/.test(view.t) && /快跑段/.test(view.t), view.t.slice(0, 400));
-    ok('手机今天页：周四显示 4×4 卡片和已记', /4×4 间歇/.test(view.t2) && /已记/.test(view.t2), view.t2.slice(0, 300));
+    ok('手机今天页：周三显示 4×4 卡片和已记', /4×4 间歇/.test(view.t2) && /已记/.test(view.t2), view.t2.slice(0, 300));
     // 2026-12-14：recovery 卡。有分 → 分数、分区、三项相对基线、7 天趋势；红 + 4×4 日 → 改 Z2；基线不足 → 写清还差几天；没有任何 recovery → 不显示
     const rcv = await ev(A, () => { const keep = S.recovery; const R = {};
-      for (let i = 6; i >= 1; i--) { const d = addD('2026-12-17', -i); R[d] = { date: d, score: 40 + i * 7, zone: 40 + i * 7 >= 67 ? 'green' : 'yellow', parts: { hrv: { v: 50, base: 50, n: 10 } } } }
-      R['2026-12-17'] = { date: '2026-12-17', score: 22, zone: 'red', status: 'ok', hrv: 38, rhr: 66, sleepH: 5.4, advice: '今天降为轻松', parts: { hrv: { v: 38, base: 52, n: 12 }, rhr: { v: 66, base: 60, n: 12 }, sleep: { v: 5.4, need: 8.2, perf: 66 } }, strainPrev: { strain: 11.2 }, flags: ['呼吸频率 17 比平时高（14.6）'] };
-      R['2026-12-16'] = { date: '2026-12-16', score: null, status: 'baseline', baseDays: 2, rhr: 60, parts: { rhr: { v: 60, base: 61, n: 2 } } };
-      S.recovery = R; TAB = 'today'; VIEW = '2026-12-17'; render(); const a = document.querySelector('#app .rc'); const t = a ? a.innerText : '';
-      VIEW = '2026-12-16'; render(); const t2 = (document.querySelector('#app .rc') || {}).innerText || '';
-      S.recovery = {}; VIEW = '2026-12-17'; render(); const none = !document.querySelector('#app .rc');
+      for (let i = 6; i >= 1; i--) { const d = addD('2026-12-23', -i); R[d] = { date: d, score: 40 + i * 7, zone: 40 + i * 7 >= 67 ? 'green' : 'yellow', parts: { hrv: { v: 50, base: 50, n: 10 } } } }
+      R['2026-12-23'] = { date: '2026-12-23', score: 22, zone: 'red', status: 'ok', hrv: 38, rhr: 66, sleepH: 5.4, advice: '今天降为轻松', parts: { hrv: { v: 38, base: 52, n: 12 }, rhr: { v: 66, base: 60, n: 12 }, sleep: { v: 5.4, need: 8.2, perf: 66 } }, strainPrev: { strain: 11.2 }, flags: ['呼吸频率 17 比平时高（14.6）'] };
+      R['2026-12-22'] = { date: '2026-12-22', score: null, status: 'baseline', baseDays: 2, rhr: 60, parts: { rhr: { v: 60, base: 61, n: 2 } } };
+      S.recovery = R; TAB = 'today'; VIEW = '2026-12-23'; render(); const a = document.querySelector('#app .rc'); const t = a ? a.innerText : '';
+      VIEW = '2026-12-22'; render(); const t2 = (document.querySelector('#app .rc') || {}).innerText || '';
+      S.recovery = {}; VIEW = '2026-12-23'; render(); const none = !document.querySelector('#app .rc');
       S.recovery = keep; VIEW = TODAY(); render(); return { t, t2, none, bars: a ? a.querySelectorAll('.tr i').length : 0, mark: !!(a && a.querySelector('.sw .mark')) } });
     ok('recovery 卡：22 / 100 红区、分区刻度、HRV 38 基线 52、静息心率 +6、睡眠 5.4/8.2、7 根趋势条、呼吸频率提示', /22\s*\/ 100/.test(rcv.t) && /红区/.test(rcv.t) && rcv.mark && /基线 52/.test(rcv.t) && /\+6/.test(rcv.t) && /5\.4/.test(rcv.t) && /8\.2/.test(rcv.t) && rcv.bars === 7 && /呼吸频率/.test(rcv.t) && /strain 11\.2/.test(rcv.t), rcv);
-    ok('recovery 卡：红 + 周四 4×4 → 写「换成 Z2」', /换成 Z2/.test(rcv.t), rcv.t);
+    ok('recovery 卡：红 + 周三 4×4 → 写「换成 Z2」', /换成 Z2/.test(rcv.t), rcv.t);
     ok('recovery 卡：基线不足写清已有几天；一条 recovery 都没有就不显示', /基线不足/.test(rcv.t2) && /已有 2 天/.test(rcv.t2) && rcv.none, rcv);
     // 2026-12-13：周日晨重不够时，今天页挂了一个红色「数据不够」框；没结论就不显示，趋势页也不用红色
     const vd = await ev(A, () => { const keep = S.days; S.days = {}; VIEW = '2026-12-13'; TAB = 'today'; render(); const a = !!document.querySelector('#app .verdict'); TAB = 'trend'; render(); const b = !!document.querySelector('#app .verdict'), c = /数据不够/.test(document.querySelector('#app').innerText); S.days = keep; TAB = 'today'; VIEW = TODAY(); render(); return { a, b, c } });

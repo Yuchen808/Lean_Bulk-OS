@@ -9,6 +9,7 @@
 //   node tools/lb.mjs extra 2026-12-10 '{"n":"Skyr 碗","items":[["skyr",200],["ban",1]]}' --id 1210-snack1
 //   node tools/lb.mjs extra 2026-12-10 '{"n":"蛋白棒","p":20,"c":22,"f":7,"k":230}' --id 1210-bar
 //   node tools/lb.mjs rmextra 2026-12-10 1210-bar
+//   node tools/lb.mjs traindays 2,4,5,6,0                     健身日（0 = 周日）
 //   node tools/lb.mjs set 2026-12-10 water 2000              字段：w water creatine vitd train tpl
 //   node tools/lb.mjs done 2026-12-10 lunch false
 //   node tools/lb.mjs session 2026-12-10 D2 '{"d2a":[[40,8],[40,8],[40,7]],"d2h":{"L":[[10,12]],"R":[[10,11]]}}' --id 1210-t --name "Full Body B"
@@ -274,6 +275,11 @@ switch (cmd) {
     await write(`${d} 训练 ${a} → ${b}`, doc => { let n = 0; for (const s of doc.sessions) if (s.date === d && s.sets[a]) { if (s.sets[b]) die(d + ' 已经有 ' + b); s.sets[b] = s.sets[a]; delete s.sets[a]; n++ }
       if (!n) die(d + ' 没有 ' + a); return fmtDay(doc, d) }); break }
   case 'hrmax': { const v = Number(rest[0]); if (!(v > 120 && v < 230)) die('最大心率不对：' + rest[0]); await write(`最大心率 = ${v}`, doc => { doc.settings.hrmax = v; return '最大心率 ' + v }); break }
+  // 健身日：traindays 2,4,5,6,0（0 = 周日）。今天及以后已建的天，没记训练的按新设置改「训练日」
+  case 'traindays': { const v = String(rest[0] || '').split(',').map(Number); if (!v.length || v.some(x => !(x >= 0 && x <= 6))) die('用法：traindays 2,4,5,6,0（0 = 周日）');
+    await write(`健身日 = ${v.join(',')}`, doc => { doc.settings.trainDays = v; const t = K.TODAY ? K.TODAY() : new Date().toISOString().slice(0, 10); let n = 0;
+      for (const d of Object.keys(doc.days)) if (d >= t && !doc.sessions.some(x => x.date === d)) { const w = new Date(d + 'T12:00:00Z').getUTCDay(); const tr = v.includes(w); if (doc.days[d].train !== tr) { doc.days[d].train = tr; n++ } }
+      return '健身日 ' + v.join(',') + '；改了 ' + n + ' 天' }); break }
   case 'backup': { const dir = rest[0] || path.join(here, '..', 'backups'); fs.mkdirSync(dir, { recursive: true }); const { doc, sha } = await get();
     const f = path.join(dir, 'data_cloud_' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 13) + '.json'); fs.writeFileSync(f, JSON.stringify(doc, null, 1)); console.log('已存 ' + f + '（sha ' + sha + '，' + Object.keys(doc.days).length + ' 天）'); break }
   case 'audit': { const bak = JSON.parse(fs.readFileSync(rest[0], 'utf8')); K.normalizeDoc(bak, false); const { doc } = await get(); K.normalizeDoc(doc, false);

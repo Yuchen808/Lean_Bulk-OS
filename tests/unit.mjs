@@ -137,19 +137,19 @@ ok('合并结果再合并不变', K.deq(m(B, M1, M1), M1));
 {
   const R = ctx.R;
   ok('计划 21 周、每周三跑', R.RUN_WEEKS.length === 21 && R.RUN_WEEKS.every(w => w.length === 3), R.RUN_WEEKS.length);
-  const p1 = R.runPlan('2026-12-17');
-  ok('第 1 周周四是 4×4 间歇', p1 && p1.w === 1 && p1.kind === 'int' && p1.reps === 4, p1);
-  ok('周二、周三、周五、周六没有跑', ['2026-12-15', '2026-12-16', '2026-12-18', '2026-12-19'].every(d => R.runPlan(d) === null));
+  const p1 = R.runPlan('2026-12-16');
+  ok('第 1 周周三是 4×4 间歇', p1 && p1.w === 1 && p1.kind === 'int' && p1.reps === 4, p1);
+  ok('周二、周四、周五、周六没有跑', ['2026-12-15', '2026-12-17', '2026-12-18', '2026-12-19'].every(d => R.runPlan(d) === null));
   ok('开始前没有计划', R.runPlan('2026-12-13') === null);
   ok('第 1 周周一是轻松跑', R.runPlan('2026-12-14') && R.runPlan('2026-12-14').kind === 'easy');
   ok('第 1 周周日是长跑', R.runPlan('2026-12-20').kind === 'long');
-  ok('减量周周四是 3×4', R.runPlan('2027-01-07').reps === 3, R.runPlan('2027-01-07'));
+  ok('减量周周三是 3×4', R.runPlan('2027-01-06').reps === 3, R.runPlan('2027-01-06'));
   // 英国 3 月底换夏令时，日期计算不能差一天
-  ok('夏令时之后周次还对（第 16 周周四）', R.runPlan('2027-04-01').w === 16 && R.runPlan('2027-04-01').kind === 'int', R.runPlan('2027-04-01'));
-  ok('测试周周四是轻松跑、周日是测试', R.runPlan('2027-03-18').kind === 'easy' && R.runPlan('2027-03-21').kind === 'test');
+  ok('夏令时之后周次还对（第 16 周周三）', R.runPlan('2027-03-31').w === 16 && R.runPlan('2027-03-31').kind === 'int', R.runPlan('2027-03-31'));
+  ok('测试周周三是轻松跑、周日是测试', R.runPlan('2027-03-17').kind === 'easy' && R.runPlan('2027-03-21').kind === 'test');
   ok('比赛日', R.runPlan('2027-05-09').kind === 'race' && R.runPlan('2027-05-09').w === 21, R.runPlan('2027-05-09'));
   ok('比赛之后没有计划', R.runPlan('2027-05-11') === null);
-  ok('原周四的稳跑都挪到了周日', R.RUN_WEEKS.every(w => !/稳跑|目标配速/.test(w[1])));
+  ok('原周四（现周三）的稳跑都挪到了周日', R.RUN_WEEKS.every(w => !/稳跑|目标配速/.test(w[1])));
   ok('配速格式', R.paceStr(43, 7.2) === '5:58' && R.paceStr(30, 6) === '5:00', [R.paceStr(43, 7.2), R.paceStr(30, 6)]);
   ok('米/心跳', Math.abs(R.metersPerBeat({ km: 6, hr: 140, min: 40 }) - 6000 / 5600) < 1e-9);
 
